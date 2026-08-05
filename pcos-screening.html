@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PCOS Screening Test | Evidence HealthCare</title>
+    <title>PCOS/PMOS Screening Test | Evidence HealthCare</title>
+    <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +43,7 @@
         }
         nav.scrolled { padding: 0.8rem 5%; background: rgba(255, 255, 255, 0.95); }
         .logo { display: flex; align-items: center; gap: 12px; }
-        .logo img { height: 45px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .logo img { height: 60px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         .nav-links { display: flex; gap: 2.5rem; list-style: none; }
         .nav-links a { color: var(--text-main); font-size: 0.95rem; font-weight: 600; transition: var(--transition); position: relative; }
         .nav-links a::after { content: ''; position: absolute; bottom: -5px; left: 0; width: 0; height: 2px; background: var(--primary); transition: var(--transition); }
@@ -137,7 +138,7 @@
     </nav>
 
     <header class="page-header">
-        <h1>PCOS Screening Test</h1>
+        <h1>PCOS/PMOS Screening Test</h1>
         <p>Take this rapid 15-question clinical screening tool to calculate your probability score based on the most common symptoms of Polycystic Ovary Syndrome.</p>
     </header>
 
@@ -147,7 +148,7 @@
             <!-- Start Screen -->
             <div id="start-screen" style="width: 100%;">
                 <i class="fas fa-heartbeat" style="font-size: 4rem; color: var(--primary); margin-bottom: 1.5rem;"></i>
-                <h2 style="font-size: 2rem; margin-bottom: 1rem;">Are you at risk for PCOS?</h2>
+                <h2 style="font-size: 2rem; margin-bottom: 1rem;">Are you at risk for PCOS/PMOS?</h2>
                 <p style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 2.5rem;">This test evaluates your symptoms based on established clinical criteria (like the Rotterdam criteria) to give you a probability score.</p>
                 <button onclick="startQuiz()" class="btn-pink" style="padding: 1.2rem 4rem; font-size: 1.2rem;">Start Screening</button>
             </div>
@@ -204,7 +205,7 @@
             { q: "Do you frequently experience severe mood swings, sudden anxiety, or depression?", points: 1 },
             { q: "Do you often feel extremely fatigued or exhausted even after a full night's sleep?", points: 1 },
             { q: "Do you experience unusually severe pelvic pain during or right before your periods?", points: 1 },
-            { q: "Is there a direct family history of PCOS, highly irregular periods, or Type 2 Diabetes?", points: 2 },
+            { q: "Is there a direct family history of PCOS/PMOS, highly irregular periods, or Type 2 Diabetes?", points: 2 },
             { q: "Do you suffer from persistent sleep issues, insomnia, or sleep apnea?", points: 1 }
         ];
 
@@ -268,17 +269,17 @@
                 scoreCircle.style.borderColor = "#10b981"; // Green
                 scoreCircle.style.color = "#10b981";
                 resultTitle.innerText = "Low Probability";
-                resultDesc.innerHTML = "Based on your answers, your symptoms do not strongly align with classical PCOS criteria. However, hormonal health is complex. If you are experiencing discomfort, do not ignore it. Book a consultation for a definitive checkup.";
+                resultDesc.innerHTML = "Based on your answers, your symptoms do not strongly align with classical PCOS/PMOS criteria. However, hormonal health is complex. If you are experiencing discomfort, do not ignore it. Book a consultation for a definitive checkup.";
             } else if (totalScore <= 14) {
                 scoreCircle.style.borderColor = "#f59e0b"; // Orange
                 scoreCircle.style.color = "#f59e0b";
                 resultTitle.innerText = "Moderate Probability";
-                resultDesc.innerHTML = "You are exhibiting several symptoms that are commonly associated with PCOS or hormonal imbalance. It is highly recommended that you undergo a proper clinical evaluation and an advanced ultrasound with Dr. Nitin to get a definitive diagnosis.";
+                resultDesc.innerHTML = "You are exhibiting several symptoms that are commonly associated with PCOS/PMOS or hormonal imbalance. It is highly recommended that you undergo a proper clinical evaluation and an advanced ultrasound with Dr. Nitin to get a definitive diagnosis.";
             } else {
                 scoreCircle.style.borderColor = "var(--accent)"; // Pink/Red
                 scoreCircle.style.color = "var(--accent)";
                 resultTitle.innerText = "High Probability";
-                resultDesc.innerHTML = "Your symptoms strongly align with the clinical markers for Polycystic Ovary Syndrome (PCOS). Early diagnosis and lifestyle intervention are critical to managing PCOS effectively. Please book a consultation with Dr. Sanchita immediately to discuss a tailored treatment plan.";
+                resultDesc.innerHTML = "Your symptoms strongly align with the clinical markers for Polycystic Ovary Syndrome (PCOS/PMOS). Early diagnosis and lifestyle intervention are critical to managing PCOS/PMOS effectively. Please book a consultation with Dr. Sanchita immediately to discuss a tailored treatment plan.";
             }
         }
     </script>
