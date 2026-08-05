@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consultation Terms & Conditions | Evidence HealthCare Clinic</title>
+    <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #0284c7;       
+            --primary-light: #e0f2fe; 
+            --primary-dark: #0369a1;  
+            --accent: #ec4899;        
+            --accent-light: #fce7f3;  
+            
+            --bg-white: #ffffff;
+            --bg-alt: #f8fafc;
+            --text-dark: #0f172a;
+            --text-main: #475569;
+            --border-color: #e2e8f0;
+            
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-alt); color: var(--text-main); line-height: 1.8; }
+        h1, h2, h3, h4 { color: var(--text-dark); font-weight: 800; letter-spacing: -0.5px; }
+        a { text-decoration: none; color: inherit; }
+
+        /* Clean Header */
+        nav {
+            position: fixed; width: 100%; top: 0; z-index: 1000;
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            padding: 1.2rem 5%; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.3); box-shadow: 0 4px 30px rgba(0,0,0,0.03);
+            transition: var(--transition);
+        }
+        nav.scrolled { padding: 0.8rem 5%; background: rgba(255, 255, 255, 0.95); }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo img { height: 60px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+        .nav-links a { color: var(--text-main); font-size: 0.95rem; font-weight: 600; transition: var(--transition); position: relative; }
+        .nav-links a::after { content: ''; position: absolute; bottom: -5px; left: 0; width: 0; height: 2px; background: var(--primary); transition: var(--transition); }
+        .nav-links a:hover { color: var(--primary); }
+        .nav-links a:hover::after { width: 100%; }
+
+        .btn-pink { background: linear-gradient(135deg, var(--accent), #db2777); color: white; padding: 0.7rem 1.8rem; border-radius: 50px; font-weight: 700; font-size: 0.95rem; transition: var(--transition); border: none; cursor: pointer; display: inline-block; }
+        .btn-pink:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 25px rgba(236, 72, 153, 0.3); color: white;}
+        
+        .mobile-menu-btn { display: none; font-size: 1.5rem; color: var(--text-dark); cursor: pointer; }
+        .mobile-menu { display: none; flex-direction: column; position: absolute; top: 100%; left: 0; width: 100%; background: white; padding: 1rem 5%; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        .mobile-menu.active { display: flex; }
+        .mobile-menu a { padding: 1rem 0; border-bottom: 1px solid var(--border-color); font-weight: 600; color: var(--text-dark); }
+        .mobile-menu a:last-child { border-bottom: none; }
+
+        /* Premium Page Header */
+        .page-header {
+            background: linear-gradient(-45deg, #f0f9ff, #e0f2fe, #fce7f3, #ffffff);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            padding: 160px 5% 6rem; text-align: center; border-bottom: 1px solid var(--border-color);
+        }
+        @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        
+        .page-header h1 { font-size: 3.5rem; color: var(--text-dark); margin-bottom: 1rem; letter-spacing: -1px; }
+        .page-header p { font-size: 1.2rem; color: var(--text-main); max-width: 700px; margin: 0 auto; font-weight: 400; }
+
+        /* Content Container */
+        .content-container { max-width: 800px; margin: -3rem auto 6rem; padding: 0 5%; position: relative; z-index: 10; }
+
+        /* Terms Box */
+        .terms-card {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-radius: 24px; padding: 4rem 3.5rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.08); border-top: 6px solid var(--primary);
+        }
+        .terms-section { margin-bottom: 3rem; }
+        .terms-section h2 { font-size: 1.5rem; color: var(--text-dark); margin-bottom: 1.2rem; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; }
+        .terms-section h2 i { color: var(--primary); }
+        .terms-section p { font-size: 1.05rem; color: var(--text-main); text-align: justify; margin-bottom: 1.5rem; }
+        .terms-section ul { margin-left: 1.5rem; margin-bottom: 1.5rem; list-style-type: square; }
+        .terms-section li { margin-bottom: 0.8rem; font-size: 1.05rem; line-height: 1.7; color: var(--text-main); text-align: justify; }
+        .terms-section strong { color: var(--text-dark); }
+        
+        .terms-alert {
+            background-color: #fff1f2;
+            border-left: 4px solid #f43f5e;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            color: #9f1239;
+            font-size: 1.05rem;
+            line-height: 1.7;
+        }
+        .terms-alert h3 {
+            color: #9f1239;
+            font-size: 1.2rem;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+        }
+
+        /* Footer Styling */
+        footer { background: var(--text-dark); color: #cbd5e1; padding: 6rem 5% 3rem; margin-top: 5rem; }
+        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4rem; max-width: 1200px; margin: 0 auto; }
+        .footer-col h4 { color: white; margin-bottom: 2rem; font-size: 1.3rem; }
+        .footer-col p { margin-bottom: 1.2rem; display: flex; align-items: flex-start; gap: 12px; font-size: 1rem; }
+        .footer-col i { color: var(--primary); margin-top: 4px; }
+        .footer-bottom { text-align: center; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 5rem; padding-top: 2rem; font-size: 0.95rem; }
+        .contact-box { background: rgba(255,255,255,0.05); padding: 1.5rem; border-radius: 12px; margin-bottom: 1.5rem; border-left: 4px solid var(--primary); }
+
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .mobile-menu-btn { display: block; }
+            .page-header { padding: 120px 5% 4rem; }
+            .page-header h1 { font-size: 2.2rem; }
+            .terms-card { padding: 2.5rem 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav id="navbar">
+        <a href="index.html" class="logo">
+            <img src="photos/main%20logo.JPG" alt="Clinic Logo">
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html#why-evidence">Why Evidence?</a></li>
+            <li><a href="index.html#specialists">Doctors</a></li>
+            <li><a href="index.html#services">Services</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="resources.html">Resources</a></li>
+        </ul>
+        <div class="nav-buttons" style="display: flex; align-items: center; gap: 1.5rem;">
+            <a href="tel:+919999108487" class="nav-phone" style="font-weight: 700; color: var(--primary-dark); display: flex; align-items: center; gap: 8px;"><i class="fas fa-phone-alt"></i> 99991 08487</a>
+            <a href="book.html" class="btn-pink" style="padding: 0.6rem 1.5rem;">Book</a>
+            <div class="mobile-menu-btn" onclick="document.getElementById('mobileMenu').classList.toggle('active')"><i class="fas fa-bars"></i></div>
+        </div>
+        
+        <div class="mobile-menu" id="mobileMenu">
+            <a href="tel:+919999108487" style="color: var(--primary-dark);"><i class="fas fa-phone-alt"></i> Call +91 99991 08487</a>
+            <a href="index.html#why-evidence">Why Evidence?</a>
+            <a href="index.html#specialists">Doctors</a>
+            <a href="index.html#services">Services</a>
+            <a href="pricing.html">Pricing</a>
+            <a href="resources.html">Resources</a>
+        </div>
+    </nav>
+
+    <header class="page-header">
+        <h1>Consultation Terms</h1>
+        <p>Please read our patient terms and conditions regarding consultations, diagnosis limitations, and responsibilities.</p>
+    </header>
+
+    <main class="content-container">
+        
+        <div class="terms-card">
+            
+            <div class="terms-alert">
+                <h3><i class="fa-solid fa-triangle-exclamation"></i> CRITICAL: NO EMERGENCY SERVICES</h3>
+                <p>This platform and our online teleconsultation services are <strong>strictly not for emergencies</strong>. If you are experiencing chest pain, severe shortness of breath, heavy bleeding, sudden weakness, or any life-threatening symptoms, please immediately proceed to the nearest emergency department or call local emergency services (112 / 102).</p>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-clipboard-user"></i> 1. Voluntary Booking & Telemedicine Consent</h2>
+                <p>I confirm that I am booking this appointment voluntarily of my own choice and that I understand the following scope and limitations of remote care:</p>
+                <ul>
+                    <li><strong>Aesthetic & Transformational Claims:</strong> I have not been induced by guaranteed-outcome claims, before/after transformations, or absolute promises of a cure.</li>
+                    <li><strong>Technological Scope:</strong> Online consultations are facilitated through electronic communications (video, audio, chat) and do not allow for a physical examination, direct palpation, or real-time diagnostic checks.</li>
+                    <li><strong>Preliminary Nature:</strong> Remote clinical opinions are based entirely on patient-disclosed history and are preliminary. A face-to-face consultation may still be required to formulate a definitive treatment plan.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-file-medical"></i> 2. Patient Responsibilities & Disclosure Accuracy</h2>
+                <p>To ensure patient safety and avoid critical diagnostic or treatment errors, the patient agrees to:</p>
+                <ul>
+                    <li><strong>Full Disclosures:</strong> Provide complete, accurate, and truthful details regarding symptoms, past medical history, surgical history, current medications, allergies, and pregnancy status.</li>
+                    <li><strong>Assumption of Risk:</strong> The clinic and consulting doctors are completely exempt from any clinical or legal liability for adverse drug events, allergic reactions, or ineffective treatment plans arising from incomplete or withheld health information.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-ban"></i> 3. Exclusion of Guaranteed Medical Outcomes</h2>
+                <p>Medical treatments and individual patient responses are highly variable. The patient understands and agrees that:</p>
+                <ul>
+                    <li><strong>No Guaranteed Cures:</strong> The clinic, its directors, and consulting physicians make no warranties, representations, or guarantees regarding specific results, success rates, or cures for any clinical condition (e.g., PCOS management, fertility success, or radiological second opinion outcomes).</li>
+                    <li><strong>Educational Content:</strong> All articles, calculators, and educational content on this website are for informational purposes only and do not constitute binding medical guarantees.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-circle-check"></i> 4. Compliance with Diagnostics & Referrals</h2>
+                <p>If, during the consultation, the doctor recommends an in-person clinical examination, diagnostic tests (e.g., blood tests, ultrasounds, MRIs), a referral to a hospital emergency room, or consultation with another specialist:</p>
+                <ul>
+                    <li><strong>Patient Responsibility:</strong> The patient assumes full responsibility for arranging and undergoing these recommended actions in a timely manner.</li>
+                    <li><strong>Refusal of Advice:</strong> Failure to comply with these clinical recommendations constitutes a voluntary decision by the patient, and the clinic disclaims all liability for subsequent disease progression, missed diagnoses, or complications.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-prescription-bottle-medical"></i> 5. Prescription Policies & Limitations</h2>
+                <p>Medical prescriptions issued via teleconsultation are strictly governed by the <em>Telemedicine Practice Guidelines of India</em>:</p>
+                <ul>
+                    <li><strong>Restricted Substances:</strong> No prescriptions will be issued online for narcotics, psychotropics, sedatives, controlled sleep aids, or other Schedule X drugs.</li>
+                    <li><strong>Clinician Discretion:</strong> The consulting physician reserves the absolute right to refuse a prescription, change a dosage, or recommend a physical visit if they determine it is clinically necessary for patient safety.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-credit-card"></i> 6. Payments, Cancellations, and No-Shows</h2>
+                <p>All appointment fees are processed securely through our payment partner, Razorpay:</p>
+                <ul>
+                    <li><strong>Cancellation/Rescheduling:</strong> Appointments must be cancelled or rescheduled at least 24 hours prior to the booked slot. Late cancellations are subject to a cancellation charge.</li>
+                    <li><strong>No-Show Policy:</strong> If you fail to join the video link or arrive at the clinic within 15 minutes of the scheduled time, it will be marked as a "No-Show." No-show bookings are non-refundable.</li>
+                    <li><strong>Refunds:</strong> Approved refunds are initiated back to the original source account and take 5–7 business days to process.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section">
+                <h2><i class="fa-solid fa-shield-halved"></i> 7. Digital Privacy & Communications</h2>
+                <p>By scheduling an appointment, the patient consents to the clinic using digital channels (such as email, SMS, and WhatsApp) to transmit prescriptions, clinical notes, and receipts:</p>
+                <ul>
+                    <li><strong>Transmission Security:</strong> While the clinic uses reasonable administrative and security measures to protect patient data, the patient acknowledges that digital communications carry inherent risk.</li>
+                    <li><strong>Technical Failures:</strong> In the event of video call dropouts or connection issues, the doctor will attempt to contact the patient via phone. If a technical issue prevents the consult, the appointment will be rescheduled at no additional cost.</li>
+                </ul>
+            </div>
+
+            <div class="terms-section" style="margin-bottom: 0;">
+                <h2><i class="fa-solid fa-gavel"></i> 8. Limitation of Liability & Noida Jurisdiction</h2>
+                <p>In order to provide ethical, elite, and accessible healthcare services, the patient agrees to the following legal protections:</p>
+                <ul>
+                    <li><strong>Liability Cap:</strong> To the maximum extent permitted by applicable law, the total aggregate liability of Evidence HealthCare Clinic, its directors, employees, and consulting physicians (Dr. Sanchita Dube Ghonge and Dr. Nitin P. Ghonge) for any claims of medical negligence, malpractice, contract, or tort shall be capped at the exact amount of the consultation fee paid by the patient for the specific booking in question.</li>
+                    <li><strong>Exclusion of Damages:</strong> The clinic and its doctors shall not be liable for any indirect, special, incidental, punitive, or consequential damages of any kind.</li>
+                    <li><strong>Governing Law & Jurisdiction:</strong> These terms shall be governed by the laws of India. Any legal disputes or claims arising out of the consultation or services must be submitted to the exclusive jurisdiction of the competent courts in Noida, Gautam Buddha Nagar, Uttar Pradesh, India.</li>
+                </ul>
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer>
+        <div class="footer-grid">
+            <div class="footer-col">
+                <h4>EVIDENCE CLINIC</h4>
+                <p>Integrating the pinnacle of clinical expertise with scientific evidence to provide a sincere, ethical, and elite healthcare experience.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Connect</h4>
+                <div class="contact-box">
+                    <h5 style="color: white; margin-bottom: 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Call Us Directly</h5>
+                    <p style="font-size: 1.2rem; font-weight: 800; color: white; margin: 0;"><i class="fas fa-phone-alt" style="color: var(--primary);"></i> +91 99991 08487</p>
+                </div>
+                <p><i class="fas fa-envelope" style="color: var(--primary);"></i> evidencehealthcareclinic@gmail.com</p>
+            </div>
+            <div class="footer-col">
+                <h4>Location</h4>
+                <p><i class="fas fa-map-marker-alt" style="color: var(--primary);"></i> D-108, SECTOR-108, Gate No. 1,<br>Close to CNG Station. NOIDA Expressway.<br>NOIDA. PIN: 201304</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; 2024 Evidence HealthCare Clinic. Professional Ethical Care. | Built with love by <a href="https://medcortico.com" target="_blank" style="text-decoration: underline; color: var(--primary); transition: opacity 0.3s;" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=1">MedCortico</a>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const navbar = document.getElementById('navbar');
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 50) { navbar.classList.add('scrolled'); } 
+                else { navbar.classList.remove('scrolled'); }
+            });
+        });
+    </script>
+</body>
+</html>

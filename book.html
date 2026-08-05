@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book an Appointment | Evidence HealthCare Clinic</title>
+    <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #0284c7;       
+            --primary-light: #e0f2fe; 
+            --primary-dark: #0369a1;  
+            --accent: #ec4899;        
+            --accent-light: #fce7f3;  
+            
+            --bg-white: #ffffff;
+            --bg-alt: #f8fafc;
+            --text-dark: #0f172a;
+            --text-main: #475569;
+            --border-color: #e2e8f0;
+            
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-alt); color: var(--text-main); line-height: 1.6; }
+        h1, h2, h3, h4 { color: var(--text-dark); font-weight: 800; letter-spacing: -0.5px; }
+        a { text-decoration: none; color: inherit; }
+
+        /* Clean Header */
+        nav {
+            position: fixed; width: 100%; top: 0; z-index: 1000;
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            padding: 1.2rem 5%; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.3); box-shadow: 0 4px 30px rgba(0,0,0,0.03);
+            transition: var(--transition);
+        }
+        nav.scrolled { padding: 0.8rem 5%; background: rgba(255, 255, 255, 0.95); }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo img { height: 60px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+        .nav-links a { color: var(--text-main); font-size: 0.95rem; font-weight: 600; transition: var(--transition); position: relative; }
+        .nav-links a::after { content: ''; position: absolute; bottom: -5px; left: 0; width: 0; height: 2px; background: var(--primary); transition: var(--transition); }
+        .nav-links a:hover { color: var(--primary); }
+        .nav-links a:hover::after { width: 100%; }
+
+        .btn-pink { background: linear-gradient(135deg, var(--accent), #db2777); color: white; padding: 0.7rem 1.8rem; border-radius: 50px; font-weight: 700; font-size: 0.95rem; transition: var(--transition); border: none; cursor: pointer; display: inline-block; }
+        .btn-pink:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 25px rgba(236, 72, 153, 0.3); color: white;}
+        
+        .mobile-menu-btn { display: none; font-size: 1.5rem; color: var(--text-dark); cursor: pointer; }
+        .mobile-menu { display: none; flex-direction: column; position: absolute; top: 100%; left: 0; width: 100%; background: white; padding: 1rem 5%; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        .mobile-menu.active { display: flex; }
+        .mobile-menu a { padding: 1rem 0; border-bottom: 1px solid var(--border-color); font-weight: 600; color: var(--text-dark); }
+        .mobile-menu a:last-child { border-bottom: none; }
+
+        /* Premium Page Header */
+        .page-header {
+            background: linear-gradient(-45deg, var(--primary-light), #fce7f3, var(--primary-light), #ffffff);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            padding: 160px 5% 8rem; text-align: center; border-bottom: 1px solid var(--border-color);
+        }
+        @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        
+        .page-header h1 { font-size: 4rem; color: var(--text-dark); margin-bottom: 1rem; letter-spacing: -1px; }
+        .page-header p { font-size: 1.25rem; color: var(--text-main); max-width: 700px; margin: 0 auto; font-weight: 400; }
+
+        /* Content Container */
+        .content-container { max-width: 800px; margin: -4rem auto 6rem; padding: 0 5%; position: relative; z-index: 10; }
+
+        /* Booking Card */
+        .booking-card {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-radius: 24px; padding: 4rem 3rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.08); border-top: 6px solid var(--primary); margin-bottom: 3rem;
+        }
+        .booking-card h2 { font-size: 2rem; color: var(--text-dark); margin-bottom: 2rem; text-align: center; }
+
+        .form-group { margin-bottom: 2rem; text-align: left; }
+        .form-group label { display: block; font-weight: 700; color: var(--text-dark); margin-bottom: 8px; font-size: 1.05rem; }
+        .form-group input[type="text"], 
+        .form-group input[type="email"], 
+        .form-group input[type="tel"], 
+        .form-group input[type="date"],
+        .form-group select { 
+            width: 100%; padding: 1.2rem 1.5rem; font-size: 1.1rem; font-family: 'Inter'; 
+            border: 2px solid var(--border-color); border-radius: 12px; outline: none; transition: var(--transition);
+            background: white; color: var(--text-dark);
+        }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-light); }
+
+        /* Doctor selector cards */
+        .doctor-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+        .doctor-option { 
+            border: 2px solid var(--border-color); padding: 1.5rem; border-radius: 16px; cursor: pointer; text-align: center; transition: var(--transition);
+            display: flex; flex-direction: column; align-items: center; gap: 10px; background: white;
+        }
+        .doctor-option img { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; }
+        .doctor-option h4 { font-size: 1.1rem; color: var(--text-dark); }
+        .doctor-option p { font-size: 0.85rem; color: var(--text-main); }
+        .doctor-option.active { border-color: var(--primary); background: var(--primary-light); }
+        .doctor-option.active.pink-active { border-color: var(--accent); background: var(--accent-light); }
+
+        /* Slots container */
+        .slots-container { display: none; margin-top: 1.5rem; }
+        .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
+        .slot-btn { 
+            padding: 10px; border: 2px solid var(--border-color); border-radius: 10px; background: white; 
+            font-weight: 700; color: var(--text-dark); cursor: pointer; text-align: center; transition: var(--transition);
+        }
+        .slot-btn:hover { border-color: var(--primary); }
+        .slot-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .slot-btn.active.pink-active { background: var(--accent); color: white; border-color: var(--accent); }
+
+        .fetching-indicator { display: none; align-items: center; gap: 10px; color: var(--primary-dark); font-weight: 600; margin-top: 10px; }
+        .fetching-indicator i { animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Checkbox Terms */
+        .terms-checkbox { display: flex; align-items: flex-start; gap: 12px; margin-top: 2rem; cursor: pointer; }
+        .terms-checkbox input { margin-top: 5px; width: 18px; height: 18px; cursor: pointer; }
+        .terms-checkbox label { font-size: 1rem; color: var(--text-main); cursor: pointer; line-height: 1.5; }
+        .terms-checkbox a { color: var(--primary-dark); text-decoration: underline; font-weight: 600; }
+
+        /* Submit Button */
+        .submit-booking-btn { 
+            width: 100%; padding: 1.3rem; font-size: 1.2rem; font-weight: 800; border-radius: 50px; 
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; border: none; cursor: not-allowed; opacity: 0.5;
+            transition: var(--transition); box-shadow: 0 10px 25px rgba(2, 132, 199, 0.2); margin-top: 2rem;
+        }
+        .submit-booking-btn.enabled { cursor: pointer; opacity: 1; }
+        .submit-booking-btn.enabled:hover { transform: translateY(-3px); box-shadow: 0 15px 30px rgba(2, 132, 199, 0.35); }
+        .submit-booking-btn.pink-btn { background: linear-gradient(135deg, var(--accent), #db2777); box-shadow: 0 10px 25px rgba(236, 72, 153, 0.2); }
+        .submit-booking-btn.pink-btn.enabled:hover { box-shadow: 0 15px 30px rgba(236, 72, 153, 0.35); }
+
+        /* Razorpay Mock Modal */
+        .razorpay-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+            z-index: 2000; display: none; align-items: center; justify-content: center;
+        }
+        .razorpay-modal {
+            background: #ffffff; border-radius: 20px; width: 90%; max-width: 460px; overflow: hidden;
+            box-shadow: 0 30px 65px rgba(0,0,0,0.3); animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .rp-header { background: #172554; padding: 25px; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .rp-logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.15rem; color: #38bdf8; }
+        .rp-logo i { color: white; }
+        .rp-body { padding: 30px; text-align: center; }
+        .rp-amount { font-size: 2.2rem; font-weight: 800; color: var(--text-dark); margin-bottom: 20px; }
+        .rp-loading-spinner { font-size: 3rem; color: #1e40af; margin-bottom: 20px; display: inline-block; animation: spin 1.2s linear infinite; }
+        .rp-desc { font-size: 1.05rem; color: var(--text-main); margin-bottom: 25px; line-height: 1.5; }
+        .rp-pay-now-btn { 
+            width: 100%; padding: 1.1rem; border-radius: 12px; background: #2563eb; color: white; 
+            font-weight: 800; font-size: 1.1rem; border: none; cursor: pointer; transition: var(--transition);
+        }
+        .rp-pay-now-btn:hover { background: #1d4ed8; }
+
+        /* Success Dialog */
+        .success-box { display: none; text-align: center; padding: 10px; }
+        .success-box i { font-size: 4rem; color: #10b981; margin-bottom: 20px; }
+        .success-box h3 { font-size: 1.8rem; color: var(--text-dark); margin-bottom: 10px; }
+        .success-box p { font-size: 1.1rem; color: var(--text-main); margin-bottom: 25px; line-height: 1.6; }
+
+        /* Unattractive Solicitation Disclaimer */
+        .solicitation-disclaimer {
+            font-size: 0.75rem !important; color: #64748b !important; font-family: 'Courier New', monospace !important; 
+            text-decoration: underline !important; display: block !important; margin-top: 25px !important; 
+            font-weight: 400 !important; text-align: center !important; cursor: pointer !important;
+        }
+
+        /* Mode selector cards */
+        .mode-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+        .mode-option { 
+            border: 2px solid var(--border-color); padding: 1.5rem; border-radius: 16px; cursor: pointer; text-align: center; transition: var(--transition);
+            display: flex; flex-direction: column; align-items: center; gap: 8px; background: white;
+        }
+        .mode-option i { color: var(--primary); transition: var(--transition); }
+        .mode-option.active i { color: var(--primary-dark); }
+        .mode-option.active.pink-active i { color: var(--accent); }
+        .mode-option h4 { font-size: 1.1rem; color: var(--text-dark); }
+        .mode-option p { font-size: 0.85rem; color: var(--text-main); }
+        .mode-option.active { border-color: var(--primary); background: var(--primary-light); }
+        .mode-option.active.pink-active { border-color: var(--accent); background: var(--accent-light); }
+
+        /* Footer */
+        footer { background: var(--text-dark); color: #cbd5e1; padding: 6rem 5% 3rem; margin-top: 5rem; }
+        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4rem; max-width: 1200px; margin: 0 auto; }
+        .footer-col h4 { color: white; margin-bottom: 2rem; font-size: 1.3rem; }
+        .footer-col p { margin-bottom: 1.2rem; display: flex; align-items: flex-start; gap: 12px; font-size: 1rem; }
+        .footer-col i { color: var(--primary); margin-top: 4px; }
+        .footer-bottom { text-align: center; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 5rem; padding-top: 2rem; font-size: 0.95rem; }
+        .contact-box { background: rgba(255,255,255,0.05); padding: 1.5rem; border-radius: 12px; margin-bottom: 1.5rem; border-left: 4px solid var(--primary); }
+
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .mobile-menu-btn { display: block; }
+            .page-header { padding: 120px 5% 4rem; }
+            .page-header h1 { font-size: 2.5rem; }
+            .content-container { margin-top: -2rem; }
+            .booking-card { padding: 2.5rem 1.5rem; }
+            .doctor-selector, .mode-selector { grid-template-columns: 1fr; gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Razorpay Payment Overlay -->
+    <div class="razorpay-overlay" id="paymentOverlay">
+        <div class="razorpay-modal" id="modalMainContent">
+            
+            <!-- Standard Payment Screen -->
+            <div id="paymentPrompt">
+                <div class="rp-header">
+                    <div class="rp-logo"><i class="fa-solid fa-shield-halved"></i> Razorpay Secure</div>
+                    <div style="font-size: 0.85rem; opacity: 0.8;">Evidence HealthCare</div>
+                </div>
+                <div class="rp-body">
+                    <p style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700;">Consultation Fee</p>
+                    <div class="rp-amount">₹1,000</div>
+                    <div class="rp-desc">Confirming appointment booking slot with <strong id="summaryDoc">Dr. Sanchita</strong>. Payment is protected by Razorpay.</div>
+                    <button class="rp-pay-now-btn" onclick="startMockPayment()">Pay & Confirm Appointment</button>
+                </div>
+            </div>
+
+            <!-- Loading Screen -->
+            <div id="paymentLoading" style="display: none; padding: 50px 30px; text-align: center;">
+                <div class="rp-loading-spinner"><i class="fa-solid fa-spinner"></i></div>
+                <h4 style="font-size: 1.4rem; color: var(--text-dark); margin-bottom: 10px;">Authorizing Payment</h4>
+                <p style="color: var(--text-main); font-size: 1rem;">Please do not close this window or click back.</p>
+            </div>
+
+            <!-- Success Screen -->
+            <div id="paymentSuccess" style="display: none; padding: 50px 30px;">
+                <div class="success-box" style="display: block;">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <h3>Appointment Confirmed!</h3>
+                    <p id="successSummary">Your appointment with Dr. Sanchita on 15 August 2026 at 10:00 AM has been successfully booked. An email confirmation and invoice have been sent to you.</p>
+                    <button class="btn-pink" onclick="closePaymentOverlay()" style="width: 100%; padding: 1rem;">Back to Website</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <nav id="navbar">
+        <a href="index.html" class="logo">
+            <img src="photos/main%20logo.JPG" alt="Clinic Logo">
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html#why-evidence">Why Evidence?</a></li>
+            <li><a href="index.html#specialists">Doctors</a></li>
+            <li><a href="index.html#services">Services</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="resources.html">Resources</a></li>
+        </ul>
+        <div class="nav-buttons" style="display: flex; align-items: center; gap: 1.5rem;">
+            <a href="tel:+919999108487" class="nav-phone" style="font-weight: 700; color: var(--primary-dark); display: flex; align-items: center; gap: 8px;"><i class="fas fa-phone-alt"></i> 99991 08487</a>
+            <div class="mobile-menu-btn" onclick="document.getElementById('mobileMenu').classList.toggle('active')"><i class="fas fa-bars"></i></div>
+        </div>
+        
+        <div class="mobile-menu" id="mobileMenu">
+            <a href="tel:+919999108487" style="color: var(--primary-dark);"><i class="fas fa-phone-alt"></i> Call +91 99991 08487</a>
+            <a href="index.html#why-evidence">Why Evidence?</a>
+            <a href="index.html#specialists">Doctors</a>
+            <a href="index.html#services">Services</a>
+            <a href="pricing.html">Pricing</a>
+            <a href="resources.html">Resources</a>
+        </div>
+    </nav>
+
+    <header class="page-header">
+        <h1>Schedule an Appointment</h1>
+        <p>Experience transparent, ethical, and evidence-based clinical care. Select your specialist and schedule a convenient time slot.</p>
+    </header>
+
+    <main class="content-container">
+        
+        <div class="booking-card">
+            <h2>Select Consultation Details</h2>
+            
+            <!-- Step 1: Select Consultation Mode -->
+            <div class="form-group" id="modeSection">
+                <label>Choose Consultation Mode:</label>
+                <div class="mode-selector">
+                    <div class="mode-option" id="modeTeleOpt" onclick="selectMode('Tele')">
+                        <i class="fa-solid fa-video" style="font-size: 1.8rem; margin-bottom: 8px;"></i>
+                        <h4>Online Video Consultation</h4>
+                        <p>Consult remotely via secure video (Dr. Sanchita only)</p>
+                    </div>
+                    <div class="mode-option" id="modeClinicOpt" onclick="selectMode('Clinic')">
+                        <i class="fa-solid fa-house-chimney-medical" style="font-size: 1.8rem; margin-bottom: 8px;"></i>
+                        <h4>In-Person Clinic Visit</h4>
+                        <p>Visit our NOIDA Expressway clinic (Both Doctors)</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Step 2: Select Specialist (Hidden initially) -->
+            <div class="form-group" id="doctorSection" style="display: none;">
+                <label>Choose Specialist:</label>
+                <div class="doctor-selector">
+                    <div class="doctor-option" id="docSanchitaOpt" onclick="selectDoctor('Sanchita')">
+                        <img src="photos/dr%20sanchita%20dube.jpeg" alt="Dr Sanchita Dube Ghonge">
+                        <h4>Dr. Sanchita Dube Ghonge</h4>
+                        <p>Obstetrics & Gynaecology</p>
+                    </div>
+                    <div class="doctor-option" id="docNitinOpt" onclick="selectDoctor('Nitin')">
+                        <img src="photos/dr%20nitin%20p%20ghonge.jpg" alt="Dr Nitin P Ghonge">
+                        <h4>Dr. Nitin P. Ghonge</h4>
+                        <p>Radiology & 2nd Opinion</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Choose Appointment Date (Hidden initially) -->
+            <div class="form-group" id="dateSection" style="display: none;">
+                <label for="booking-date">Choose Appointment Date:</label>
+                <input type="date" id="booking-date" onchange="onDateSelected()">
+            </div>
+
+            <!-- Fetching Slots indicator -->
+            <div class="fetching-indicator" id="fetchingSlots">
+                <i class="fa-solid fa-spinner"></i> Looking for available slots...
+            </div>
+
+            <!-- Time Slots -->
+            <div class="slots-container" id="slotsSection">
+                <label>Available Slots:</label>
+                <div class="slots-grid" id="slotsGrid">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Patient Details Form -->
+            <div id="patientFormSection" style="margin-top: 3rem; display: none;">
+                <div class="form-group">
+                    <label for="patient-name">Patient's Full Name:</label>
+                    <input type="text" id="patient-name" placeholder="Enter full name" oninput="validateForm()">
+                </div>
+                <div class="form-group">
+                    <label for="patient-email">Email Address:</label>
+                    <input type="email" id="patient-email" placeholder="name@example.com" oninput="validateForm()">
+                </div>
+                <div class="form-group">
+                    <label for="patient-phone">Phone Number:</label>
+                    <input type="tel" id="patient-phone" placeholder="Enter 10-digit mobile number" oninput="validateForm()">
+                </div>
+                <div class="form-group">
+                    <label for="patient-reason">Brief Reason for Visit:</label>
+                    <input type="text" id="patient-reason" placeholder="e.g. routine checkup, ultrasound review, PCOS consultation" oninput="validateForm()">
+                </div>
+
+                <!-- Terms and Conditions Checkbox -->
+                <div class="terms-checkbox" onclick="toggleCheckbox()">
+                    <input type="checkbox" id="terms-agree" onchange="validateForm()" onclick="event.stopPropagation()">
+                    <label>I confirm that I have read and agree to the <a href="terms.html" target="_blank" onclick="event.stopPropagation()">Consultation Terms & Conditions</a></label>
+                </div>
+
+                <button class="submit-booking-btn pink-btn" id="submitBtn" onclick="openPaymentOverlay()" disabled>Proceed to Secure Payment</button>
+            </div>
+            
+        </div>
+
+    </main>
+
+    <footer>
+        <div class="footer-grid">
+            <div class="footer-col">
+                <h4>EVIDENCE CLINIC</h4>
+                <p>Integrating the pinnacle of clinical expertise with scientific evidence to provide a sincere, ethical, and elite healthcare experience.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Connect</h4>
+                <div class="contact-box">
+                    <h5 style="color: white; margin-bottom: 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Call Us Directly</h5>
+                    <p style="font-size: 1.2rem; font-weight: 800; color: white; margin: 0;"><i class="fas fa-phone-alt" style="color: var(--primary);"></i> +91 99991 08487</p>
+                </div>
+                <p><i class="fas fa-envelope" style="color: var(--primary);"></i> evidencehealthcareclinic@gmail.com</p>
+            </div>
+            <div class="footer-col">
+                <h4>Location</h4>
+                <p><i class="fas fa-map-marker-alt" style="color: var(--primary);"></i> D-108, SECTOR-108, Gate No. 1,<br>Close to CNG Station. NOIDA Expressway.<br>NOIDA. PIN: 201304</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; 2024 Evidence HealthCare Clinic. Professional Ethical Care. | Built with love by <a href="https://medcortico.com" target="_blank" style="text-decoration: underline; color: var(--primary); transition: opacity 0.3s;" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=1">MedCortico</a>
+        </div>
+    </footer>
+
+    <script>
+        let selectedMode = "";
+        let selectedDoctor = "";
+        let selectedSlot = "";
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const navbar = document.getElementById('navbar');
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 50) { navbar.classList.add('scrolled'); } 
+                else { navbar.classList.remove('scrolled'); }
+            });
+
+            // Set minimum date to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('booking-date').setAttribute('min', today);
+        });
+
+        function selectMode(mode) {
+            selectedMode = mode;
+            const teleOpt = document.getElementById('modeTeleOpt');
+            const clinicOpt = document.getElementById('modeClinicOpt');
+            const docNitin = document.getElementById('docNitinOpt');
+            const docSanchita = document.getElementById('docSanchitaOpt');
+            const docSection = document.getElementById('doctorSection');
+            const dateSection = document.getElementById('dateSection');
+            
+            // Reset selected doctor and slots
+            selectedDoctor = "";
+            selectedSlot = "";
+            document.getElementById('slotsSection').style.display = "none";
+            document.getElementById('patientFormSection').style.display = "none";
+            docSanchita.className = "doctor-option";
+            docNitin.className = "doctor-option";
+
+            if (mode === "Tele") {
+                teleOpt.classList.add('active', 'pink-active');
+                clinicOpt.classList.remove('active', 'pink-active');
+                
+                // Hide Dr Nitin, auto-select Dr Sanchita
+                docNitin.style.display = "none";
+                document.querySelector('.doctor-selector').style.gridTemplateColumns = "1fr";
+                document.querySelector('.doctor-selector').style.maxWidth = "400px";
+                document.querySelector('.doctor-selector').style.margin = "0 auto";
+                
+                docSection.style.display = "block";
+                selectDoctor("Sanchita");
+            } else {
+                clinicOpt.classList.add('active');
+                clinicOpt.classList.remove('pink-active');
+                teleOpt.classList.remove('active', 'pink-active');
+                
+                // Show both doctors
+                docNitin.style.display = "flex";
+                document.querySelector('.doctor-selector').removeAttribute('style');
+                docSection.style.display = "block";
+                dateSection.style.display = "none"; // Wait for doctor selection
+            }
+        }
+
+        function selectDoctor(doctor) {
+            selectedDoctor = doctor;
+            const docSanchita = document.getElementById('docSanchitaOpt');
+            const docNitin = document.getElementById('docNitinOpt');
+            const submitBtn = document.getElementById('submitBtn');
+            const dateSection = document.getElementById('dateSection');
+
+            // Reset slots and form when doctor changes
+            selectedSlot = "";
+            document.getElementById('slotsSection').style.display = "none";
+            document.getElementById('patientFormSection').style.display = "none";
+
+            if (doctor === "Sanchita") {
+                docSanchita.classList.add('active', 'pink-active');
+                docNitin.classList.remove('active', 'pink-active');
+                submitBtn.classList.add('pink-btn');
+                document.getElementById('summaryDoc').innerText = "Dr. Sanchita Dube Ghonge";
+            } else {
+                docNitin.classList.add('active');
+                docNitin.classList.remove('pink-active');
+                docSanchita.classList.remove('active', 'pink-active');
+                submitBtn.classList.remove('pink-btn');
+                document.getElementById('summaryDoc').innerText = "Dr. Nitin P. Ghonge";
+            }
+
+            dateSection.style.display = "block";
+            
+            // Re-fetch slots if date is selected
+            if (document.getElementById('booking-date').value) {
+                onDateSelected();
+            }
+        }
+
+        function onDateSelected() {
+            selectedSlot = "";
+            document.getElementById('patientFormSection').style.display = "none";
+            
+            const fetchingIndicator = document.getElementById('fetchingSlots');
+            const slotsSection = document.getElementById('slotsSection');
+            const dateVal = document.getElementById('booking-date').value;
+
+            if (!dateVal) {
+                slotsSection.style.display = "none";
+                return;
+            }
+
+            fetchingIndicator.style.display = "flex";
+            slotsSection.style.display = "none";
+
+            // Simulating API slot retrieval
+            setTimeout(() => {
+                fetchingIndicator.style.display = "none";
+                slotsSection.style.display = "block";
+                
+                const slotsGrid = document.getElementById('slotsGrid');
+                slotsGrid.innerHTML = "";
+
+                const mockSlots = [
+                    "09:30 AM", "10:15 AM", "11:00 AM", 
+                    "11:45 AM", "02:00 PM", "02:45 PM", 
+                    "03:30 PM", "04:15 PM"
+                ];
+
+                mockSlots.forEach(slot => {
+                    const btn = document.createElement('button');
+                    btn.className = "slot-btn";
+                    btn.type = "button";
+                    btn.innerText = slot;
+                    btn.onclick = () => selectSlot(btn, slot);
+                    slotsGrid.appendChild(btn);
+                });
+
+                validateForm();
+            }, 1000);
+        }
+
+        function selectSlot(btn, slot) {
+            selectedSlot = slot;
+            document.querySelectorAll('.slot-btn').forEach(b => {
+                b.classList.remove('active', 'pink-active');
+            });
+            if (selectedDoctor === "Sanchita") {
+                btn.classList.add('active', 'pink-active');
+            } else {
+                btn.classList.add('active');
+            }
+            
+            document.getElementById('patientFormSection').style.display = "block";
+            validateForm();
+        }
+
+        function toggleCheckbox() {
+            const checkbox = document.getElementById('terms-agree');
+            checkbox.checked = !checkbox.checked;
+            validateForm();
+        }
+
+        function validateForm() {
+            const name = document.getElementById('patient-name').value.trim();
+            const email = document.getElementById('patient-email').value.trim();
+            const phone = document.getElementById('patient-phone').value.trim();
+            const date = document.getElementById('booking-date').value;
+            const termsAgree = document.getElementById('terms-agree').checked;
+            
+            const submitBtn = document.getElementById('submitBtn');
+
+            if (selectedMode && selectedDoctor && name && email && phone && date && selectedSlot && termsAgree) {
+                submitBtn.removeAttribute('disabled');
+                submitBtn.classList.add('enabled');
+            } else {
+                submitBtn.setAttribute('disabled', 'true');
+                submitBtn.classList.remove('enabled');
+            }
+        }
+
+        function openPaymentOverlay() {
+            const overlay = document.getElementById('paymentOverlay');
+            overlay.style.display = "flex";
+            
+            // Set Doctor name in summary
+            document.getElementById('summaryDoc').innerText = selectedDoctor === "Sanchita" ? "Dr. Sanchita Dube Ghonge" : "Dr. Nitin P. Ghonge";
+            
+            // Reset modal state
+            document.getElementById('paymentPrompt').style.display = "block";
+            document.getElementById('paymentLoading').style.display = "none";
+            document.getElementById('paymentSuccess').style.display = "none";
+        }
+
+        function startMockPayment() {
+            document.getElementById('paymentPrompt').style.display = "none";
+            document.getElementById('paymentLoading').style.display = "block";
+
+            // Simulating Razorpay authorization
+            setTimeout(() => {
+                document.getElementById('paymentLoading').style.display = "none";
+                document.getElementById('paymentSuccess').style.display = "block";
+
+                const dateVal = document.getElementById('booking-date').value;
+                const formattedDate = new Date(dateVal).toLocaleDateString('en-IN', {
+                    day: 'numeric', month: 'long', year: 'numeric'
+                });
+                const doctorName = selectedDoctor === "Sanchita" ? "Dr. Sanchita Dube Ghonge" : "Dr. Nitin P. Ghonge";
+                const modeName = selectedMode === "Tele" ? "Online Video Consultation" : "In-Person Clinic Visit";
+                
+                document.getElementById('successSummary').innerHTML = `Your <strong>${modeName}</strong> with <strong>${doctorName}</strong> on <strong>${formattedDate}</strong> at <strong>${selectedSlot}</strong> has been successfully booked. An SMS and email with details have been sent.`;
+            }, 2000);
+        }
+
+        function closePaymentOverlay() {
+            document.getElementById('paymentOverlay').style.display = "none";
+            // Clear inputs
+            document.getElementById('patient-name').value = "";
+            document.getElementById('patient-email').value = "";
+            document.getElementById('patient-phone').value = "";
+            document.getElementById('patient-reason').value = "";
+            document.getElementById('booking-date').value = "";
+            document.getElementById('terms-agree').checked = false;
+            selectedSlot = "";
+            selectedDoctor = "";
+            selectedMode = "";
+            
+            // Reset mode buttons
+            document.getElementById('modeTeleOpt').classList.remove('active', 'pink-active');
+            document.getElementById('modeClinicOpt').classList.remove('active', 'pink-active');
+            
+            // Hide subsequent sections
+            document.getElementById('doctorSection').style.display = "none";
+            document.getElementById('dateSection').style.display = "none";
+            document.getElementById('slotsSection').style.display = "none";
+            document.getElementById('patientFormSection').style.display = "none";
+            validateForm();
+        }
+    </script>
+</body>
+</html>
