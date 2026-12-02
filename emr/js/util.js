@@ -1,4 +1,5 @@
 // Small shared helpers: DOM, dates, obstetric maths, modals, toasts, files.
+export const BRAND = { app: 'ClinicMate', by: 'MedCortico', full: "MedCortico's ClinicMate", title: 'ClinicMate · MedCortico' };
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,8 +39,9 @@ export function eddFromLmp(lmp) { if (!lmp) return ''; const d = parseD(lmp); co
 export function gaOn(lmp, on = ymd()) { if (!lmp) return ''; const d = daysBetween(lmp, on); if (d < 0 || d > 320) return ''; return `${Math.floor(d / 7)}w ${d % 7}d`; }
 export const gaWeeks = (lmp, on = ymd()) => (lmp ? daysBetween(lmp, on) / 7 : null);
 export function lmpFromEdd(edd) { if (!edd) return ''; const d = parseD(edd); return ymd(new Date(d.getFullYear(), d.getMonth() - 9, d.getDate() - 7)); }
-export function gpalStr(g = {}) { return ['G', 'P', 'A', 'L'].map((k) => `${k}${g[k] ?? 0}`).join(' ') + (g.E ? ` E${g.E}` : ''); }
-export function gpalHtml(g = {}) { return ['G', 'P', 'A', 'L', 'E'].filter((k) => k !== 'E' || g.E).map((k) => `${k}<sub>${esc(g[k] ?? 0)}</sub>`).join(' '); }
+// E (ectopic) only shows when there is one; values may be stored as strings, so "0" counts as none
+export function gpalStr(g = {}) { return ['G', 'P', 'A', 'L'].map((k) => `${k}${g[k] || 0}`).join(' ') + (+g.E ? ` E${g.E}` : ''); }
+export function gpalHtml(g = {}) { return ['G', 'P', 'A', 'L', 'E'].filter((k) => k !== 'E' || +g.E).map((k) => `${k}<sub>${esc(g[k] || 0)}</sub>`).join(' '); }
 
 // ---------- names, colours ----------
 export const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -114,12 +116,15 @@ export async function cleanSignature(dataUrl, maxW = 600) {
   x.putImageData(d, 0, 0);
   return c.toDataURL('image/png');
 }
-export async function shrinkImage(dataUrl, maxW = 500) {
+// PNG keeps a logo's transparency; photos use JPEG, which is several times smaller.
+export async function shrinkImage(dataUrl, maxW = 500, type = 'image/png') {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
-  const s = Math.min(1, maxW / img.width);
-  const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/png');
+  const s = Math.min(1, maxW / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const x = c.getContext('2d');
+  if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
 }
 // WhatsApp link for an Indian (or other) mobile number.
 export function waLink(mobile, text, cc = '91') {

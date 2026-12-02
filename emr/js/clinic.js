@@ -112,7 +112,7 @@ async function drawPatient() {
     <div class="card"><div class="card-h"><h2>Medical History</h2><div class="right"><button class="btn sm ghost" id="e-hist">Edit</button></div></div>
       ${histBlock(p)}
       <div style="border-top:1px solid var(--line);margin:12px -16px 0;padding:12px 16px 0"><div class="card-h"><h3>Obstetric History</h3><div class="right"><button class="btn sm ghost" id="e-obs">Edit</button></div></div>
-        <div class="gpal">${['G', 'P', 'A', 'L'].map((k) => `<span>${k}<sub>${esc(g[k] ?? 0)}</sub></span>`).join('')}${g.E ? `<span>E<sub>${esc(g.E)}</sub></span>` : ''}</div>
+        <div class="gpal">${['G', 'P', 'A', 'L'].map((k) => `<span>${k}<sub>${esc(g[k] || 0)}</sub></span>`).join('')}${+g.E ? `<span>E<sub>${esc(g.E)}</sub></span>` : ''}</div>
         ${obstetricLines(p).map((l) => `<div style="margin-left:8px">${esc(l)}</div>`).join('')}</div>
       <div style="border-top:1px solid var(--line);margin:12px -16px 0;padding:12px 16px 0"><div class="card-h"><h3>Menstrual History</h3><div class="right"><button class="btn sm ghost" id="e-men">Edit</button></div></div>
         ${menBlock(p)}</div>
@@ -136,7 +136,7 @@ async function drawPatient() {
     const k = 'queue:' + ymd();
     let list = (await DB.kvGet(k, [])) || [];
     if (inQueue) list = list.filter((x) => x.pid !== p.id); else list.push({ pid: p.id, t: nowLocal() });
-    await DB.kvSet(k, list); redraw();
+    await DB.kvSet(k, list); await drawList(); redraw();
   };
   $('#e-hist').onclick = () => historyEditor(p, redraw);
   $('#e-obs').onclick = () => obstetricEditor(p, redraw);
@@ -151,7 +151,8 @@ async function drawPatient() {
   main.querySelectorAll('[data-att]').forEach((im) => (im.onclick = () => { const a = atts.find((x) => x.id === im.dataset.att); modal({ title: `Photo · ${fmtDL((a.date || '').slice(0, 10))}`, size: 'wide', body: `<img src="${im.src}" style="max-width:100%;display:block;margin:auto">`, foot: `<button class="btn danger" data-delatt>Delete</button>`, onMount: (el, close) => { $('[data-delatt]', el).onclick = async () => { if (await confirmBox('Delete this photo?', 'Delete', true)) { await DB.del('attachments', a.id); close(); redraw(); } }; } }); }));
   $('#att-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    const url = await shrinkImage(await fileToDataURL(f), 1600);
+    e.target.value = ''; // the same file can be picked again
+    const url = await shrinkImage(await fileToDataURL(f), 1600, 'image/jpeg');
     const [, mime, data] = url.match(/^data:([^;]+);base64,(.*)$/);
     await DB.put('attachments', { id: uid('att'), patientId: p.id, date: nowLocal(), mime, data, name: f.name, kind: 'Photo' });
     toast('Photo added'); redraw();
@@ -251,7 +252,7 @@ function drawRxCards(ctx) {
     if (b.dataset.a === 'edit') go(`#/consult/${encodeURIComponent(p.id)}/${encodeURIComponent(v.id)}`);
     if (b.dataset.a === 'repeat') followUpModal(p, v);
     if (b.dataset.a === 'tmpl') { const n = await promptBox('Template name', (v.diagnosis?.[0]?.n || v.complaints?.[0]?.n || 'My template')); if (n) { S.templates.push({ id: uid('tpl'), n, complaints: v.complaints, findings: v.findings, diagnosis: v.diagnosis, meds: v.meds, tests: v.tests, advice: v.advice, procedures: v.procedures }); await saveTemplates(); toast('Template saved'); } }
-    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? This cannot be undone.`, 'Delete', true)) { await DB.del('visits', v.id); const { invalidateVisits } = await import('./state.js'); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
+    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? This cannot be undone.`, 'Delete', true)) { await DB.del('visits', v.id); for (const r of ctx.vitals) if (r.visitId === v.id) await DB.del('vitals', r.id); await DB.kvDel('draft:' + v.id); const { invalidateVisits } = await import('./state.js'); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
   };
 }
 export function vitalsOn(vitals, d, v) { const o = {}; for (const r of vitals) if (r.date === d) o[r.k] = r.v; return { ...o, ...(v?.vitals || {}) }; }
@@ -356,8 +357,9 @@ export function billModal(p, visit, onSaved) {
       const save = async (print) => {
         const its = items.filter((i) => i.n);
         if (!its.length) return toast('Add at least one item');
-        const b = { id: uid('bill'), no: `${st.receiptPrefix}${st.receiptNext}`, patientId: p.id, visitId: visit?.id || '', date: ymd(), items: its, discount: +$('#b-disc', el).value || 0, total: total(), paid: +$('#b-paid', el).value || 0, mode: $('#b-mode', el).value, note: $('#b-note', el).value.trim() };
-        await DB.put('bills', b); await saveSettings({ receiptNext: st.receiptNext + 1 });
+        const num = Math.max(1, Math.floor(+st.receiptNext) || 1);
+        const b = { id: uid('bill'), no: `${st.receiptPrefix}${num}`, patientId: p.id, visitId: visit?.id || '', date: ymd(), items: its, discount: +$('#b-disc', el).value || 0, total: total(), paid: +$('#b-paid', el).value || 0, mode: $('#b-mode', el).value, note: $('#b-note', el).value.trim() };
+        await DB.put('bills', b); await saveSettings({ receiptNext: num + 1 });
         close(); toast(`Bill ${b.no} saved`); if (print) printDoc(receiptHtml(b, p)); onSaved?.(b);
       };
       $('[data-save]', el).onclick = () => save(true); $('[data-saveonly]', el).onclick = () => save(false);

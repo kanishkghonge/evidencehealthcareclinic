@@ -2,7 +2,7 @@
 // plans, vitals, ANC) and preview / save / print the prescription.
 import * as DB from './db.js';
 import { S, visitsOf, saveVisit, pregInfo, searchLib, frequent, ranked, symptomDef, mcMeds, catPrefix, defaultDose, libById, saveTemplates, guessCat } from './state.js';
-import { $, $$, esc, ymd, nowLocal, fmtD, fmtDL, fmtDN, age, gpalHtml, gaOn, eddFromLmp, addDays, toast, modal, confirmBox, promptBox, debounce, uid, norm, clone, waLink, fileToDataURL, shrinkImage } from './util.js';
+import { $, $$, esc, ymd, nowLocal, fmtD, fmtDL, fmtDN, age, gpalHtml, gaOn, eddFromLmp, addDays, daysBetween, toast, modal, confirmBox, promptBox, debounce, uid, norm, clone, waLink, fileToDataURL, shrinkImage } from './util.js';
 import { go, setLeaveGuard } from './main.js';
 import { rxHtml, rxText, printDoc, paperStyle, symText, doseText, durText } from './rx.js';
 import { historyEditor, obstetricEditor, menstrualEditor, labEditor } from './panels.js';
@@ -23,10 +23,15 @@ export async function renderConsult(appEl, pid, vid, mode) {
   if (vid) {
     const v = visits.find((x) => x.id === vid);
     if (!v) { go(`#/clinic/${encodeURIComponent(pid)}`); return; }
-    V = draft || clone(v);
+    V = withLists(draft || clone(v));
     V.vitals ||= vitalsOn(ctx.vitals, v.date.slice(0, 10), v);
   } else {
-    V = draft || blankVisit();
+    // a draft of a visit that has since been saved is not a draft any more
+    const stale = draft && visits.some((x) => x.id === draft.id);
+    if (stale) await DB.kvDel(draftKey);
+    V = withLists(!stale && draft ? draft : blankVisit());
+    // a new consult left unsaved on an earlier day is for today now
+    if (!stale && draft && V.date.slice(0, 10) < ymd()) V.date = nowLocal();
     if (mode === 'carry') {
       const c = await DB.kvGet('carry:' + pid);
       const src = c && visits.find((x) => x.id === c.from);
@@ -36,9 +41,9 @@ export async function renderConsult(appEl, pid, vid, mode) {
         V.carriedFrom = src.id;
       }
       await DB.kvDel('carry:' + pid);
-    } else if (draft) setTimeout(() => toast('Unsaved consult restored'), 300);
+    } else if (draft && !stale) setTimeout(() => toast('Unsaved consult restored'), 300);
   }
-  dirty = !!draft;
+  dirty = !!draft && V === draft;
   tab = 'sym'; sub = { sym: 'symptoms', med: 'meds', right: 'advice' };
   setLeaveGuard(async () => !dirty || (await confirmBox('Leave this consult? It is kept as a draft and will reopen next time.', 'Leave')));
   draw();
@@ -46,8 +51,15 @@ export async function renderConsult(appEl, pid, vid, mode) {
 function blankVisit() {
   return { id: uid('v'), patientId: P.id, date: nowLocal(), complaints: [], findings: [], diagnosis: [], meds: [], tests: [], advice: [], procedures: [], plans: [], vitals: {}, followUp: {}, refer: [], rxNote: '', privateNote: '' };
 }
-const saveDraft = debounce(() => { if (V) DB.kvSet('draft:' + (editingId || P.id), V); }, 400);
-function changed() { dirty = true; saveDraft(); }
+// Visits imported from the old app leave out empty lists; every screen here expects them.
+const LISTS = ['complaints', 'findings', 'diagnosis', 'meds', 'tests', 'advice', 'procedures', 'plans', 'refer'];
+function withLists(v) { for (const k of LISTS) if (!Array.isArray(v[k])) v[k] = []; v.followUp ||= {}; return v; }
+// The draft is written a moment after each change. A save cancels any pending write,
+// otherwise the write lands after the save and the saved visit comes back as a "draft".
+let draftT = null;
+const saveDraft = () => { clearTimeout(draftT); draftT = setTimeout(() => { draftT = null; if (V && dirty) DB.kvSet('draft:' + (editingId || P.id), V); }, 400); };
+const cancelDraft = () => { clearTimeout(draftT); draftT = null; };
+function changed() { if (!V) return; dirty = true; saveDraft(); updateCounts(); }
 
 // ---------- frame ----------
 function draw() {
@@ -59,7 +71,7 @@ function draw() {
   app.innerHTML = `<div class="consult">
     <header class="topbar"><button class="icon-btn" data-exit style="font-size:1.4rem" title="Exit">←</button>
       <div class="tb-tools">${tools.map(([k, ic, l]) => `<button class="tb-tool" data-tool="${k}"><b>${ic}</b><span>${l}</span>${has[k] ? '<i class="dot"></i>' : ''}</button>`).join('')}</div>
-      ${tab !== 'preview' ? `<button class="btn" data-next>${({ sym: 'Treat', treat: 'Tests', tests: 'Plans', plans: 'Preview' })[tab]} →</button>` : `<button class="btn" data-tmplsave>Save as Template</button><button class="btn solid" data-save>💾 Save Rx</button><button class="btn" data-print>🖨 Print Rx</button>`}</header>
+      ${tab !== 'preview' ? `<button class="btn" data-next>${({ sym: 'Treat', treat: 'Tests', tests: 'Plans', plans: 'Preview' })[tab]} →</button>` : `<button class="btn" data-tmplsave><span class="hide-sm">Save as </span>Template</button><button class="btn solid" data-save>💾 Save Rx</button><button class="btn" data-print>🖨 Print Rx</button>`}</header>
     <div class="cbody ${tab === 'preview' || tab === 'plans' ? 'one' : ''}" id="cbody"></div>
     <nav class="bottombar">
       <button class="exit" data-exit><b>⊕</b>Exit</button>
@@ -103,13 +115,21 @@ function picker(el, { kind, list, label, chip = (x) => esc(x.n), selText, onPick
     const q = qI.value.trim();
     if (!q) { res.hidden = true; return; }
     let items = searchLib(kind, q, 25);
-    res._items = items; hi = 0;
+    res._items = items; res._q = q; hi = 0;
     const render = () => { res.innerHTML = res._items.map((x, i) => `<div data-r="${i}" class="${i === hi ? 'hi' : ''}">${chip(x)}${x.comp ? `<div class="sub">${esc(x.comp)}${x.mfr ? ' · ' + esc(x.mfr) : ''}</div>` : x.mc ? '<div class="sub">MC database</div>' : ''}</div>`).join('') + `<div data-new>+ Add “${esc(q)}”</div>`; res.hidden = false; };
     render();
     if (asyncMore && items.length < 25) { const more = await asyncMore(q); if (qI.value.trim() !== q) return; const have = new Set(items.map((x) => norm(x.n))); res._items = items.concat(more.filter((m) => !have.has(norm(m.n)))).slice(0, 40); render(); }
   };
-  qI.oninput = debounce(showRes, 110);
+  const showSoon = debounce(showRes, 110);
+  qI.oninput = () => { res._q = null; showSoon(); }; // results on screen no longer match what is typed
   qI.onkeydown = (e) => {
+    // Enter before the results caught up with the typing: search now, so the pick matches the text
+    if (e.key === 'Enter' && qI.value.trim() && res._q !== qI.value.trim()) {
+      e.preventDefault();
+      const q = qI.value.trim();
+      pick(searchLib(kind, q, 1)[0] || { n: q }); // same as Enter on shown results: the top match, or the typed text
+      return;
+    }
     const n = res._items?.length || 0;
     if (e.key === 'ArrowDown') { hi = Math.min(n, hi + 1); $$('[data-r],[data-new]', res).forEach((d, i) => d.classList.toggle('hi', i === hi)); e.preventDefault(); }
     if (e.key === 'ArrowUp') { hi = Math.max(0, hi - 1); $$('[data-r],[data-new]', res).forEach((d, i) => d.classList.toggle('hi', i === hi)); e.preventDefault(); }
@@ -164,7 +184,7 @@ function drawSymptoms() {
       extraTop: `<div class="tabs"><button class="on">Diagnosis${V.diagnosis.length ? `<span class="cnt">${V.diagnosis.length}</span>` : ''}</button></div>${sugg.length ? `<div class="sugg"><h4>Suggested from symptoms</h4><div class="chips">${sugg.slice(0, 10).map((d, i) => `<button class="chip sm" data-sg="${i}">${esc(d.n)}</button>`).join('')}</div></div>` : ''}`,
       freq: () => frequent('diagnoses', 24),
       selText: (x) => ({ t1: esc(x.n), t2: esc(x.note || '') }),
-      onPick: (x) => { V.diagnosis.push({ id: x.id, n: x.n }); changed(); drawRight(); },
+      onPick: (x) => { if (!V.diagnosis.some((d) => norm(d.n) === norm(x.n))) V.diagnosis.push({ id: x.id, n: x.n }); changed(); drawRight(); },
       onEdit: (i) => noteEditor(V.diagnosis[i], 'Diagnosis note', drawRight),
     });
     $$('[data-sg]', R).forEach((b) => (b.onclick = () => { const d = sugg[+b.dataset.sg]; V.diagnosis.push({ id: d.id, n: d.n }); changed(); drawRight(); }));
@@ -276,7 +296,8 @@ function doseEditor(m, onDone) {
       const one = (attr, cb) => el.addEventListener('click', (e) => { const c = e.target.closest(`[data-${attr}]`); if (!c) return; $$(`[data-${attr}]`, el).forEach((x) => x.classList.toggle('on', x === c)); cb(c.dataset[attr]); });
       one('q', (v) => ($('#m-q', el).value = v)); one('f', (v) => ($('#m-f', el).value = v)); one('t', () => {});
       one('pat', (v) => v.split('-').forEach((x, i) => ($(`[data-sch="${i}"]`, el).value = +x ? x : '')));
-      one('d', (v) => { v = v.trim(); const days = ['3', '5', '7', '10', '15'].includes(v); const mon = ['1', '2', '3'].includes(v) && !days; $('#m-d', el).value = v; if (days) $('#m-dt', el).value = 'Days'; else if (mon) $('#m-dt', el).value = 'Months'; });
+      // "3" is 3 days, "3 " (with a space, shown as "3 mo") is 3 months
+      one('d', (raw) => { const v = raw.trim(); const mon = ['1', '2', '3 '].includes(raw); const days = ['3', '5', '7', '10', '15'].includes(raw); $('#m-d', el).value = v; if (mon) $('#m-dt', el).value = 'Months'; else if (days) $('#m-dt', el).value = 'Days'; });
       // the "3 " chip (with a space) means 3 months
       $$('[data-d]', el).forEach((c) => { if (['1', '2', '3 '].includes(c.dataset.d)) c.textContent = c.dataset.d.trim() + ' mo'; });
       $('[data-ok]', el).onclick = () => {
@@ -339,7 +360,7 @@ function drawTests() {
       ${sugg.length ? `<div class="sugg"><h4>Suggested for diagnosis</h4><div class="chips">${sugg.slice(0, 10).map((t, i) => `<button class="chip sm" data-sg="${i}">${esc(t.n)}</button>`).join('')}</div></div>` : ''}`,
     freq: () => ranked('tests').filter((x) => x.score > 0 && (filt === 'All' || x.type === filt)).slice(0, 40), asList: true,
     selText: (x) => ({ t1: `${x.type ? `<span class="tag">${esc(x.type)}</span> ` : ''}${esc(x.n)}`, t2: x.on ? `On ${fmtDL(x.on)}` : '' }),
-    onPick: (x) => { V.tests.push({ id: x.id, n: x.n, type: x.type }); changed(); L._refresh(); },
+    onPick: (x) => { if (!V.tests.some((t) => norm(t.n) === norm(x.n))) V.tests.push({ id: x.id, n: x.n, type: x.type }); changed(); L._refresh(); },
     onEdit: async (i) => { const d = await promptBox('Do this test on (YYYY-MM-DD, optional)', V.tests[i].on || ''); if (d !== null) { if (/^\d{4}-\d{2}-\d{2}$/.test(d)) V.tests[i].on = d; else delete V.tests[i].on; changed(); L._refresh(); } },
   });
   $$('[data-s]', L).forEach((b) => (b.onclick = () => { sub.tests = b.dataset.s; drawTests(); }));
@@ -366,6 +387,8 @@ function drawPlans() {
 function drawPreview() {
   const body = $('#cbody');
   const fu = V.followUp || {};
+  // the LMP line is offered for a new visit only; an old visit keeps whatever it had
+  const menDefault = !editingId && P.menstrual?.lmp ? `LMP ${fmtDN(P.menstrual.lmp)}` : '';
   body.innerHTML = `<div class="prevwrap"><aside class="prevside">
     <button class="btn primary block" id="pv-bill">Create Bill / Payment</button>
     <div class="card" style="padding:12px"><div class="card-h"><h3>Follow Up</h3><div class="right"><button class="link red" id="fu-reset">Reset</button></div></div>
@@ -375,46 +398,55 @@ function drawPreview() {
     <div class="card" style="padding:12px"><h3>Refer to</h3><div class="grid2"><input id="rf-n" placeholder="Doctor" value="${esc(V.refer?.[0]?.n || '')}"><input id="rf-s" placeholder="Speciality / hospital" value="${esc(V.refer?.[0]?.spec || '')}"></div><input id="rf-note" placeholder="Reason" value="${esc(V.refer?.[0]?.note || '')}" style="margin-top:8px"></div>
     <div class="card" style="padding:12px"><h3>On this prescription</h3>
       <label class="check"><input type="checkbox" id="pv-obs" ${V.printObs ? 'checked' : ''}> Obstetric history</label>
-      <div class="field"><label>Menstrual history line</label><input id="pv-men" value="${esc(V.menstrualNote ?? (P.menstrual?.lmp ? `LMP ${fmtDN(P.menstrual.lmp)}` : ''))}"></div>
+      <div class="field"><label>Menstrual history line</label><input id="pv-men" value="${esc(V.menstrualNote ?? menDefault)}"></div>
       <div class="row"><select id="pv-layout" style="width:auto">${[['table', 'Medicine table'], ['list', 'Medicine list']].map(([k, l]) => `<option value="${k}" ${S.settings.medLayout === k ? 'selected' : ''}>${l}</option>`).join('')}</select><a href="#/settings/print" class="small">All print settings</a></div></div>
     <div class="card" style="padding:12px"><div class="field" style="margin:0"><label>Visit date &amp; time</label><input type="datetime-local" id="pv-date" value="${esc(V.date)}"></div></div>
     <button class="btn wa block" id="pv-wa">Save &amp; send on WhatsApp</button>
   </aside><div class="prevpage"><div class="paper" id="paper"></div></div></div>`;
   const paint = () => {
     const paper = $('#paper');
+    if (!V || !paper) return;
     paper.setAttribute('style', paperStyle());
     paper.innerHTML = rxHtml(snapshot(), P, { vitals: V.vitals, labs: ctx.labs.filter((l) => l.visitId === V.id) });
     const avail = $('.prevpage').clientWidth - 36;
     paper.style.zoom = Math.min(1, avail / paper.offsetWidth); // shrink the A4 page to fit the screen
   };
   window.onresize = () => { if ($('#paper')) paint(); };
-  const setFu = (patch) => { V.followUp = { ...V.followUp, ...patch }; Object.keys(V.followUp).forEach((k) => !V.followUp[k] && delete V.followUp[k]); changed(); paint(); };
+  // typed values go into the visit at once (so Save right after typing keeps them); only the repaint waits
+  const later = debounce(() => { if ($('#paper')) paint(); }, 200);
+  const setFu = (patch, now = true) => { V.followUp = { ...V.followUp, ...patch }; Object.keys(V.followUp).forEach((k) => !V.followUp[k] && delete V.followUp[k]); changed(); now ? paint() : later(); };
   $$('[data-fd]', body).forEach((b) => (b.onclick = () => { const d = +b.dataset.fd; $$('[data-fd]', body).forEach((x) => x.classList.toggle('on', x === b)); const date = addDays(V.date.slice(0, 10), d); $('#fu-date').value = date; setFu({ days: d, date }); }));
-  $('#fu-date').onchange = (e) => { $$('[data-fd]', body).forEach((x) => x.classList.remove('on')); setFu({ date: e.target.value, days: e.target.value ? Math.round((new Date(e.target.value) - new Date(V.date.slice(0, 10))) / 864e5) : 0 }); };
-  $('#fu-note').oninput = debounce((e) => setFu({ note: e.target.value.trim() }), 200);
+  $('#fu-date').onchange = (e) => { $$('[data-fd]', body).forEach((x) => x.classList.remove('on')); setFu({ date: e.target.value, days: e.target.value ? daysBetween(V.date.slice(0, 10), e.target.value) : 0 }); };
+  $('#fu-note').oninput = (e) => setFu({ note: e.target.value.trim() }, false);
   $('#fu-reset').onclick = () => { V.followUp = {}; changed(); drawPreview(); };
-  const ref = debounce(() => { const r = { n: $('#rf-n').value.trim(), spec: $('#rf-s').value.trim(), note: $('#rf-note').value.trim() }; V.refer = r.n || r.spec || r.note ? [r] : []; changed(); paint(); }, 200);
+  const ref = () => { const r = { n: $('#rf-n').value.trim(), spec: $('#rf-s').value.trim(), note: $('#rf-note').value.trim() }; V.refer = r.n || r.spec || r.note ? [r] : []; changed(); later(); };
   ['#rf-n', '#rf-s', '#rf-note'].forEach((s) => ($(s).oninput = ref));
   $('#pv-obs').onchange = (e) => { V.printObs = e.target.checked; changed(); paint(); };
-  $('#pv-men').oninput = debounce((e) => { V.menstrualNote = e.target.value; changed(); paint(); }, 200);
+  $('#pv-men').oninput = (e) => { V.menstrualNote = e.target.value; changed(); later(); };
   $('#pv-layout').onchange = async (e) => { const { saveSettings } = await import('./state.js'); await saveSettings({ medLayout: e.target.value }); paint(); };
   $('#pv-date').onchange = (e) => { if (e.target.value) { V.date = e.target.value.slice(0, 16); changed(); paint(); } };
   $('#pv-bill').onclick = () => billModal(P, V);
-  $('#pv-wa').onclick = async () => { const w = window.open('', '_blank'); const ok = await save(false, true); if (ok && w) w.location = waLink(P.mobile, rxText(V, P), S.settings.cc); else w?.close(); };
-  if (V.menstrualNote === undefined && P.menstrual?.lmp) V.menstrualNote = `LMP ${fmtDN(P.menstrual.lmp)}`;
+  // open the window first (browsers only allow it straight from the tap), then save and leave the consult like Save does
+  $('#pv-wa').onclick = async () => { const w = window.open('', '_blank'); const v = await save(false); if (v && w) w.location = waLink(P.mobile, rxText(v, P), S.settings.cc); else w?.close(); };
+  if (V.menstrualNote === undefined && menDefault) V.menstrualNote = menDefault;
   paint();
 }
 // gynae snapshot stored with the visit, as the old app did
 function snapshot() {
-  const preg = pregInfo(P);
+  // editing an old visit keeps what was true on its day; it never takes on today's pregnancy
+  if (editingId && V.gynae) return V;
+  const d = V.date.slice(0, 10);
+  const cur = pregInfo(P);
+  const preg = cur && d >= cur.lmp ? cur : null;
   const g = P.obstetric?.gpale;
-  V.gynae = { ...(g ? { gpale: g } : {}), ...(P.menstrual?.lmp ? { lmp: P.menstrual.lmp } : {}), ...(preg ? { pregnant: 1, lmp: preg.lmp, edd: preg.edd, ga: gaOn(preg.lmp, V.date.slice(0, 10)), ...(preg.eddUsg ? { eddUsg: preg.eddUsg } : {}) } : {}) };
+  const lmp = P.menstrual?.lmp && d >= P.menstrual.lmp ? P.menstrual.lmp : '';
+  V.gynae = { ...(g ? { gpale: g } : {}), ...(lmp ? { lmp } : {}), ...(preg ? { pregnant: 1, lmp: preg.lmp, edd: preg.edd, ga: gaOn(preg.lmp, d), ...(preg.eddUsg ? { eddUsg: preg.eddUsg } : {}) } : {}) };
   if (!Object.keys(V.gynae).length) delete V.gynae;
   return V;
 }
 
 // ---------- save ----------
-async function save(print, quiet) {
+async function save(print) {
   snapshot();
   const empty = !V.complaints.length && !V.findings.length && !V.diagnosis.length && !V.meds.length && !V.tests.length && !V.advice.length && !V.procedures.length;
   if (empty && !(await confirmBox('This prescription is empty. Save anyway?', 'Save'))) return false;
@@ -426,15 +458,16 @@ async function save(print, quiet) {
   if (rows.length) await DB.putMany('vitals', rows);
   const v = clone(V); delete v.vitals;
   if (rows.length) v.vitals = Object.fromEntries(rows.map((r) => [r.k, r.v]));
+  dirty = false; cancelDraft();
   await saveVisit(v);
   await DB.kvDel('draft:' + (editingId || P.id));
-  // keep the patient's chart in step with this visit
-  if (V.vitals?.weight || V.vitals?.height) { /* history is kept in the vitals store */ }
-  dirty = false; setLeaveGuard(null);
+  setLeaveGuard(null);
   toast('Prescription saved');
   if (print) printDoc(rxHtml(v, P, { vitals: V.vitals, labs: ctx.labs.filter((l) => l.visitId === V.id) }));
-  if (!quiet) setTimeout(() => go(`#/clinic/${encodeURIComponent(P.id)}`), print ? 400 : 0);
-  return true;
+  const pid = P.id;
+  V = null; // closed: nothing typed from here on can bring the visit back as a draft
+  setTimeout(() => go(`#/clinic/${encodeURIComponent(pid)}`), print ? 400 : 0);
+  return v;
 }
 async function saveAsTemplate() {
   const n = await promptBox('Template name', V.diagnosis[0]?.n || V.complaints[0]?.n || '');
@@ -515,7 +548,7 @@ function attachPanel() {
     onMount(el, close) {
       $('#at-f', el).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        const url = await shrinkImage(await fileToDataURL(f), 1600);
+        const url = await shrinkImage(await fileToDataURL(f), 1600, 'image/jpeg');
         const [, mime, data] = url.match(/^data:([^;]+);base64,(.*)$/);
         await DB.put('attachments', { id: uid('att'), patientId: P.id, visitId: V.id, date: nowLocal(), mime, data, name: f.name, kind: 'Photo' });
         close(); toast('Photo added to the patient file');

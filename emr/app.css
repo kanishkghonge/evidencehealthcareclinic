@@ -1,4 +1,4 @@
-/* Clinic EMR: web rebuild of the clinic's old iPad app. Light theme, blue. */
+/* MedCortico ClinicMate: web rebuild of the clinic's old iPad app. Light theme, blue. */
 :root {
   --blue: #0a84d6; --blue-d: #0669ad; --blue-l: #e6f3fc;
   --ink: #1b2430; --ink2: #4a5565; --muted: #7b8594; --line: #e3e7ec; --bg: #f2f4f7; --card: #fff;
@@ -207,8 +207,15 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f
 .bars .b i { display: block; height: 12px; border-radius: 6px; background: var(--blue); min-width: 2px; }
 
 /* lock */
-.lock { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(160deg, #0a84d6, #075d99); color: #fff; }
-.lock-box { text-align: center; width: 300px; }
+.lock { position: fixed; inset: 0; z-index: 1000; overflow: auto; display: grid; place-items: center; background: linear-gradient(160deg, #0a84d6, #075d99); color: #fff; }
+body.is-locked #app, body.is-locked #modal-root, body.is-locked #toast { visibility: hidden; }
+.lock-box { text-align: center; width: 300px; padding: 20px 0; }
+.lock-brand { font-size: 1.6rem; font-weight: 700; letter-spacing: .3px; margin-bottom: 18px; }
+.lock-brand small { display: block; font-size: .8rem; font-weight: 500; opacity: .85; letter-spacing: .4px; }
+/* brand */
+.topbar .brand { font-weight: 700; letter-spacing: .3px; }
+.topbar .brand-by { font-size: .75rem; font-weight: 500; opacity: .85; }
+.boot .brand-mark { font-size: 1.8rem; font-weight: 700; color: var(--blue); }
 .dots { display: flex; justify-content: center; gap: 16px; margin: 18px 0 26px; }
 .dots i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #fff; } .dots i.on { background: #fff; }
 .keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px; justify-content: center; }
@@ -265,7 +272,7 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f
   .pcols { grid-template-columns: 1fr; }
   .clinic { grid-template-columns: 280px 1fr; }
   .prevwrap { grid-template-columns: 1fr; height: auto; }
-  .cbody { grid-template-columns: 1fr; overflow-y: auto; } .cpane { overflow: visible; } .cpane + .cpane { border-left: 0; border-top: 1px solid var(--line); }
+  .cbody { grid-template-columns: 1fr; grid-auto-rows: max-content; align-content: start; overflow-y: auto; } .cpane { overflow: visible; min-height: auto; } .cpane + .cpane { border-left: 0; border-top: 1px solid var(--line); }
   .sgrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
@@ -275,4 +282,17 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f
   .grid3, .grid4 { grid-template-columns: 1fr 1fr; }
   .tb-tool { min-width: 44px; padding: 4px 6px; } .tb-tool span { display: none; }
   .bottombar .who { display: none; }
+  /* patient header: name on its own line, buttons below it */
+  .phead { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+  .phead > .grow { flex: 1 1 160px; min-width: 0; }
+  .phead > .grow + .btn { margin-left: auto; }
+  .phead .nm { font-size: 1.1rem; }
+  .pmain { min-width: 0; overflow-x: hidden; }
+  /* consult toolbar: one row that scrolls sideways instead of wrapping into three */
+  .consult .topbar { flex-wrap: nowrap; }
+  .tb-tools { flex-wrap: nowrap; overflow-x: auto; min-width: 0; flex: 1 1 auto; scrollbar-width: none; }
+  .tb-tools::-webkit-scrollbar { display: none; }
+  .consult .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .consult .topbar > .btn { flex: none; padding-left: 9px; padding-right: 9px; font-size: .85rem; }
+  .hide-sm { display: none; }
 }

@@ -1,6 +1,7 @@
 {
-  "name": "Clinic EMR",
-  "short_name": "Clinic EMR",
+  "name": "MedCortico ClinicMate",
+  "short_name": "ClinicMate",
+  "description": "ClinicMate by MedCortico: clinic records, prescriptions and reports",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

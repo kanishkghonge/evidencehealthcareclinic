@@ -1,4 +1,4 @@
-/* Service worker: lets the EMR open and work without internet after the first visit.
+/* Service worker: lets ClinicMate open and work without internet after the first visit.
    App files: network first (always fresh when online), cache when offline.
    data/ (medicine lists): cache first, they rarely change. Bump DATA_V after regenerating data/.
    Patient data is never here: it lives in IndexedDB. */

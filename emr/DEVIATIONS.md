@@ -44,7 +44,8 @@ The web app rebuilds the old iPad EMR as a web page. Most screens follow the ori
 | Reports | On screen | Every report has **Export CSV** (opens in Excel). The pregnancy list flags EDD soon or past, and patients overdue for a visit. |
 | Analytics | Separate charts | One page: visits, patients seen, new patients, collections, a visits chart, and top complaints, diagnoses, medicines, investigations and findings for the chosen period. |
 | Settings | The old app's 11 sections | Built like the prescription pad's settings (TheAltPsychiatrist): live letterhead preview, logo and signature upload with the white background removed, **draw signature**, what to print (each item on or off), paper size and margins, test print, backup / restore / share backup, weekly backup reminder, a mock data file for testing (load / download / remove), remove all data (type DELETE), learned terms. Kept from the old app: medication defaults, vaccines schedule, billing items, receipt numbering, office ID prefix, passcode. |
-| Passcode | Stored in the app | Stored as a salted PBKDF2 hash. Locks again after a set number of idle minutes. |
+| Passcode | Stored in the app | The clinic passcode is on by default on every device. Stored as a salted PBKDF2 hash. Locks again after a set number of idle minutes, over the open screen, so nothing in progress is lost. |
+| Name | The old app's name | **ClinicMate by MedCortico**. |
 | Offline | Native app | Installable web app (Add to Home Screen); works without internet after the first visit (service worker). |
 
 ## Calculations that may differ slightly
@@ -55,7 +56,7 @@ The web app rebuilds the old iPad EMR as a web page. Most screens follow the ori
 
 ## Not built yet (ask if you want them)
 
-- Drawing on anatomy diagrams. The 17 the old app template drawings (ovaries, pelvis, cervix, pregnancy stages) are in `the extraction folder on the laptop` but not used yet.
+- Drawing on anatomy diagrams. The old app's 17 template drawings (ovaries, pelvis, cervix, pregnancy stages) are in the extraction folder on the laptop but not used yet.
 - Growth charts (height / weight / BMI / OFC). Those were for children and not used in this practice.
 - Printing prescriptions in Hindi.
 - Syncing between two devices. For now, move data with Backup → Restore.

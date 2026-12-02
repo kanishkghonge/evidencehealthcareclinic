@@ -1,7 +1,7 @@
 // Editors shared by the clinic workspace and the consultation screen.
 import * as DB from './db.js';
 import { S, savePatient, nextOfficeId, searchLib, libById } from './state.js';
-import { $, $$, esc, modal, toast, ymd, age, ageYears, dobFromAge, eddFromLmp, gaOn, addDays, uid, norm, debounce, fmtDN } from './util.js';
+import { $, $$, esc, modal, toast, promptBox, ymd, age, ageYears, dobFromAge, eddFromLmp, gaOn, addDays, uid, norm, debounce, fmtDN } from './util.js';
 
 const opt = (arr, cur) => arr.map((o) => `<option ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
 export const RISK_FLAGS = ['Hypertension', 'Diabetes', 'GDM', 'Hypothyroid', 'PCOS', 'Asthma', 'Previous LSCS', 'Rh negative', 'Anaemia', 'Twins', 'IVF pregnancy', 'Bad obstetric history', 'Thalassemia trait', 'Epilepsy', 'Heart disease'];
@@ -74,7 +74,7 @@ export function historyEditor(p, onSaved) {
     onMount(el, close) {
       $('#h-flags', el).onclick = async (e) => {
         const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.add !== undefined) { const t = prompt('Condition'); if (t) { flags.add(t); const nb = document.createElement('button'); nb.className = 'chip sm on'; nb.dataset.f = t; nb.textContent = t; b.before(nb); } return; }
+        if (b.dataset.add !== undefined) { const t = await promptBox('Add a condition'); if (t && !flags.has(t)) { flags.add(t); const nb = document.createElement('button'); nb.className = 'chip sm on'; nb.dataset.f = t; nb.textContent = t; b.before(nb); } return; }
         const f = b.dataset.f; flags.has(f) ? flags.delete(f) : flags.add(f); b.classList.toggle('on');
       };
       $('[data-save]', el).onclick = async () => {
@@ -121,7 +121,7 @@ export function obstetricEditor(p, onSaved) {
       box.onclick = (e) => { if (e.target.closest('[data-del]')) { sync(); rows.splice(+e.target.closest('[data-i]').dataset.i, 1); draw(); } };
       $('[data-addp]', el).onclick = () => { sync(); rows.push({ Type: 'Para' }); draw(); };
       $('[data-addc]', el).onclick = () => { sync(); if (rows.some((r) => r.Type === 'Pregnant')) return toast('Already marked pregnant'); rows.push({ Type: 'Pregnant', 'Pregnancy Start Date': p.menstrual?.lmp || '' }); draw(); };
-      $('[data-auto]', el).onclick = () => { sync(); const c = (t) => rows.filter((r) => r.Type === t).length; const set = (k, v) => ($(`[data-g=${k}]`, el).value = v); set('G', rows.length); set('P', c('Para')); set('A', c('Abortion') + c('Molar')); set('E', c('Ectopic')); };
+      $('[data-auto]', el).onclick = () => { sync(); const c = (t) => rows.filter((r) => r.Type === t).length; const set = (k, v) => ($(`[data-g=${k}]`, el).value = v); set('G', rows.length); set('P', c('Para')); set('A', c('Abortion') + c('Molar')); set('E', c('Ectopic') || ''); set('L', rows.filter((r) => r.Type === 'Para' && r.Child !== 'IUD / stillbirth').reduce((a, r) => a + (r.Child === 'Twins' ? 2 : 1), 0)); };
       draw();
       $('[data-save]', el).onclick = async () => {
         sync();

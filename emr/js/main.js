@@ -1,7 +1,7 @@
 // Boot, routing, passcode lock and the dashboard.
 import * as DB from './db.js';
 import { S, load, pregInfo, allVisits, saveSettings } from './state.js';
-import { $, $$, esc, ymd, addDays, daysBetween, parseD, toast, fmtD } from './util.js';
+import { $, $$, esc, ymd, addDays, daysBetween, parseD, toast, fmtD, BRAND } from './util.js';
 import { renderClinic } from './clinic.js';
 import { renderConsult } from './consult.js';
 import { renderSettings } from './settings.js';
@@ -17,13 +17,20 @@ export function topbar(title, { back = '#/', right = '' } = {}) {
 }
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
 
+let shownHash = '';
 async function route() {
   if (locked) return;
   const [, name = '', ...rest] = (location.hash || '#/').slice(1).split('/');
-  if (leaveGuard && !(await leaveGuard(name))) return;
+  if (leaveGuard && !(await leaveGuard(name))) {
+    // stayed: put the address back, so it matches the screen and the same link works next time
+    if (location.hash !== shownHash) history.replaceState(null, '', shownHash || '#/');
+    return;
+  }
   leaveGuard = null;
-  document.title = 'Clinic EMR';
+  shownHash = location.hash;
+  document.title = BRAND.title;
   window.scrollTo(0, 0);
+  rendered = true;
   try {
     if (name === 'clinic') await renderClinic(app, rest[0] ? decodeURIComponent(rest[0]) : null);
     else if (name === 'consult') await renderConsult(app, decodeURIComponent(rest[0] || ''), rest[1] ? decodeURIComponent(rest[1]) : null, rest[2] || '');
@@ -39,38 +46,61 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 // ---------- passcode lock ----------
-let locked = false, idleT;
+// The clinic's default passcode. Only its salted hash is kept here, never the digits.
+const DEFAULT_PIN = { salt: 'cm-default-7f3a91', hash: 'kAmgRKQpTVcu0Ch/S+RR9kKMUpWyzcDudwL4sDFsiE0=' };
+let locked = false, idleT, rendered = false;
 async function hashPin(pin, salt) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 150000, hash: 'SHA-256' }, key, 256);
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 export async function setPin(pin) {
-  if (!pin) { await DB.kvDel('pin'); await saveSettings({ lockOn: false }); return; }
+  if (!pin) { await DB.kvDel('pin'); await saveSettings({ lockOn: false, pinOff: true }); return; }
   const salt = crypto.getRandomValues(new Uint32Array(4)).join('-');
   await DB.kvSet('pin', { salt, hash: await hashPin(pin, salt) });
-  await saveSettings({ lockOn: true });
+  await saveSettings({ lockOn: true, pinOff: false });
+}
+// Every device starts with the clinic passcode, unless it was turned off in Settings.
+export async function ensurePin() {
+  if (S.settings.pinOff) return;
+  if (!(await DB.kvGet('pin'))) await DB.kvSet('pin', DEFAULT_PIN);
+  if (!S.settings.lockOn) await saveSettings({ lockOn: true });
 }
 export async function lockNow() {
   const pin = await DB.kvGet('pin');
-  if (!S.settings.lockOn || !pin) return;
+  if (!S.settings.lockOn || !pin || locked) return;
   locked = true;
-  let entered = '';
-  app.innerHTML = `<div class="lock"><div class="lock-box"><div style="font-size:2.4rem">🔒</div><h2 style="font-weight:500">Enter Passcode</h2>
-    <div class="dots">${'<i></i>'.repeat(4)}</div><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join('')}<span></span><button data-k="0">0</button><button class="txt" data-k="del">Delete</button></div></div></div>`;
-  $('#modal-root').innerHTML = '';
-  const dots = $$('.dots i', app);
+  clearTimeout(idleT);
+  document.activeElement?.blur?.();
+  let entered = '', checking = false;
+  // An overlay, so whatever was on screen (a consult, an open form) is still there after unlocking.
+  const box = document.createElement('div');
+  box.className = 'lock';
+  box.innerHTML = `<div class="lock-box"><div class="lock-brand">${BRAND.app}<small>by ${BRAND.by}</small></div><div style="font-size:2.2rem">🔒</div><h2 style="font-weight:500">Enter Passcode</h2>
+    <div class="dots">${'<i></i>'.repeat(4)}</div><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join('')}<span></span><button data-k="0">0</button><button class="txt" data-k="del">Delete</button></div></div>`;
+  document.body.appendChild(box);
+  document.body.classList.add('is-locked');
+  const dots = $$('.dots i', box);
   const press = async (k) => {
+    if (checking) return;
     if (k === 'del') entered = entered.slice(0, -1); else if (entered.length < 4) entered += k;
     dots.forEach((d, i) => d.classList.toggle('on', i < entered.length));
     if (entered.length === 4) {
-      if ((await hashPin(entered, pin.salt)) === pin.hash) { locked = false; document.removeEventListener('keydown', onKey); route(); armIdle(); }
-      else { $('.dots', app).classList.add('shake'); setTimeout(() => { entered = ''; dots.forEach((d) => d.classList.remove('on')); $('.dots', app)?.classList.remove('shake'); }, 400); }
+      checking = true;
+      if ((await hashPin(entered, pin.salt)) === pin.hash) {
+        locked = false;
+        document.removeEventListener('keydown', onKey, true);
+        box.remove();
+        document.body.classList.remove('is-locked');
+        if (!rendered) route();
+        armIdle();
+      } else { $('.dots', box).classList.add('shake'); setTimeout(() => { entered = ''; checking = false; dots.forEach((d) => d.classList.remove('on')); $('.dots', box)?.classList.remove('shake'); }, 400); }
     }
   };
-  const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
-  document.addEventListener('keydown', onKey);
-  app.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b && locked) press(b.dataset.k); };
+  // Capture phase, so keys typed on the lock screen never reach the screen underneath.
+  const onKey = (e) => { e.stopPropagation(); if (e.key === 'Tab') return; e.preventDefault(); if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
+  document.addEventListener('keydown', onKey, true);
+  box.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); };
 }
 function armIdle() {
   clearTimeout(idleT);
@@ -101,7 +131,7 @@ async function renderDashboard() {
   const fuToday = visits.filter((v) => v.followUp?.date === today && latestByPt[v.patientId] === v.date).length;
   const backupDue = !empty && (!st.lastBackup || daysBetween(st.lastBackup, today) >= (st.backupDays || 7));
   const n = (x, one, many) => `<span class="n">${x || 'No'}</span> ${x === 1 ? one : many}`;
-  app.innerHTML = `${topbar('Dashboard', { back: '', right: `<button class="btn sm" data-lock ${st.lockOn ? '' : 'hidden'}>🔒 Lock</button>` })}
+  app.innerHTML = `${topbar(`<span class="brand">${BRAND.app}</span> <small class="brand-by">by ${BRAND.by}</small>`, { back: '', right: `<button class="btn sm" data-lock ${st.lockOn ? '' : 'hidden'}>🔒 Lock</button>` })}
   <div class="dash">
     <div>
       <div class="card">
@@ -164,13 +194,16 @@ function seriesFor(kind, per, visits) {
 export function drawChart(svg, data, { bars = false } = {}) {
   const W = svg.clientWidth || 600, H = svg.clientHeight || 190, L = 30, B = 22, T = 10, R = 10;
   const max = Math.max(1, ...data.map((d) => d[1]));
-  const x = (i) => L + (data.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (data.length - 1));
+  const n = data.length;
+  // bars sit in the middle of equal slots; a line runs edge to edge
+  const x = (i) => L + (bars ? ((i + 0.5) * (W - L - R)) / n : n === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
   const y = (v) => T + (H - T - B) * (1 - v / max);
-  const ticks = [0, Math.round(max / 2), max];
+  const ticks = [...new Set([0, Math.round(max / 2), max])];
   let s = ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#eef0f3"/><text x="${L - 6}" y="${y(t) + 3}" text-anchor="end">${t}</text>`).join('');
-  const step = Math.ceil(data.length / 7);
-  s += data.map((d, i) => (i % step === 0 || i === data.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(d[0])}</text>` : '')).join('');
-  if (bars) { const bw = Math.max(4, (W - L - R) / data.length - 6); s += data.map((d, i) => `<rect x="${x(i) - bw / 2}" y="${y(d[1])}" width="${bw}" height="${H - B - y(d[1])}" rx="3" fill="#0a84d6"><title>${d[0]}: ${d[1]}</title></rect>`).join(''); }
+  // date labels counted back from the newest, so the last one is always shown and never collides with its neighbour
+  const step = Math.ceil(n / 7);
+  s += data.map((d, i) => ((n - 1 - i) % step === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(d[0])}</text>` : '')).join('');
+  if (bars) { const bw = Math.max(2, Math.min(40, (W - L - R) / n - 4)); s += data.map((d, i) => `<rect x="${x(i) - bw / 2}" y="${y(d[1])}" width="${bw}" height="${H - B - y(d[1])}" rx="3" fill="#0a84d6"><title>${d[0]}: ${d[1]}</title></rect>`).join(''); }
   else {
     s += `<polyline fill="none" stroke="#0a84d6" stroke-width="2.5" points="${data.map((d, i) => `${x(i)},${y(d[1])}`).join(' ')}"/>`;
     s += data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d[1])}" r="3.5" fill="#0a84d6"><title>${d[0]}: ${d[1]}</title></circle>`).join('');
@@ -185,6 +218,7 @@ async function start() {
   document.documentElement.style.setProperty('--fs', (S.settings.uiSize || 15) + 'px');
   window.__emrStarted = true;
   DB.persist();
+  await ensurePin();
   if (S.settings.lockOn) await lockNow(); else route();
   armIdle();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -74,9 +74,12 @@ export function paperStyle(st = S.settings) {
 export function rxHtml(v, p, { vitals = {}, labs = [] } = {}) {
   const st = S.settings, sh = st.show;
   const pg = v.gynae || {};
-  const preg = pregInfo(p);
+  // A visit saved with its own snapshot prints that snapshot. Without one (older imports), the patient's
+  // current pregnancy is used only for visits made during it, so an old Rx never shows today's LMP / EDD.
+  const curPreg = pregInfo(p);
+  const preg = !v.gynae && curPreg && (v.date || '').slice(0, 10) >= curPreg.lmp ? curPreg : null;
   const g = pg.gpale || p?.obstetric?.gpale;
-  const lmp = pg.lmp || p?.menstrual?.lmp || preg?.lmp;
+  const lmp = v.gynae ? pg.lmp : p?.menstrual?.lmp && (v.date || '').slice(0, 10) >= p.menstrual.lmp ? p.menstrual.lmp : preg?.lmp;
   const edd = pg.edd || preg?.edd;
   const sec = (title, inner) => (inner ? `<div class="sec"><b class="h">${title}:</b> ${inner}</div>` : '');
   const secList = (title, arr) => (arr?.length ? `<div class="sec"><b class="h">${title}:</b><ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '');

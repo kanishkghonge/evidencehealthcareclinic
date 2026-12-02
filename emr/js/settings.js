@@ -23,7 +23,9 @@ function bind(el, after) {
     const cur = b ? S.settings[a]?.[b] : S.settings[a];
     if (i.type === 'checkbox') i.checked = !!cur; else i.value = cur ?? '';
     i.addEventListener(i.type === 'checkbox' || i.tagName === 'SELECT' ? 'change' : 'input', async () => {
-      let v = i.type === 'checkbox' ? i.checked : i.type === 'number' ? (i.value === '' ? '' : +i.value) : i.value;
+      // a number box being cleared to type a new value is not saved until it holds a number again
+      if (i.type === 'number' && (i.value === '' || !Number.isFinite(+i.value))) return;
+      let v = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value;
       if (b) await saveSettings({ [a]: { ...S.settings[a], [b]: v } }); else await saveSettings({ [a]: v });
       after?.();
     });
@@ -172,7 +174,7 @@ async function data(el) {
     <div><div class="card"><h2>On this device</h2><dl class="kv">${Object.entries(c).map(([k, v]) => `<dt>${k}</dt><dd>${v.toLocaleString('en-IN')}</dd>`).join('')}<dt>Libraries</dt><dd>${S.clinicLib ? `${(S.clinicLib.medicines || []).length.toLocaleString('en-IN')} medicines, ${(S.clinicLib.symptoms || []).length} complaints & findings, ${(S.clinicLib.tests || []).length} tests` : 'MC-database lists only'}</dd>${u.usage ? `<dt>Storage used</dt><dd>${(u.usage / 1e6).toFixed(1)} MB${u.quota ? ` of ${(u.quota / 1e9).toFixed(1)} GB` : ''}</dd>` : ''}<dt>Protected from clean-up</dt><dd>${persisted ? '<span class="badge green">Yes</span>' : `<span class="badge amber">No</span> <button class="btn sm ghost" id="persist">Ask browser</button>`}</dd></dl></div>
     <div class="card"><h2>Mock data for testing</h2><p class="muted small">A file of made-up patients for trying the app or testing changes: 36 patients (14 pregnant, due over the coming months), 171 visits with ANC findings, vitals, lab results, vaccinations, follow-ups and a small demo library. Dates move to today when loaded. Every record is marked as mock, and you can remove them all with one tap without touching real patients.</p>
       <button class="btn ghost block" id="mock">🧪 Load mock data</button>
-      <a class="btn ghost block" href="data/mock-import.json" download="clinic-emr-mock-data.json">⬇ Download mock data file</a>
+      <a class="btn ghost block" href="data/mock-import.json" download="clinicmate-mock-data.json">⬇ Download mock data file</a>
       <button class="btn ghost block" id="mock-rm">🧹 Remove mock data</button></div>
     <div class="card"><h2>Remove all data</h2><p class="muted small">Deletes every patient, visit and setting from this browser. Make a backup first.</p><button class="btn danger block" id="wipe">🗑 Remove all data</button></div></div></div>`;
   bind(el);
@@ -195,8 +197,8 @@ async function data(el) {
   $('#bk-share', el).onclick = async () => {
     const o = await buildBackup();
     const blob = await gzip(JSON.stringify(o));
-    const file = new File([blob], `clinic-emr-backup-${ymd()}.json.gz`, { type: 'application/gzip' });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Clinic EMR backup' }); await saveSettings({ lastBackup: ymd() }); data(el); } catch {} }
+    const file = new File([blob], `clinicmate-backup-${ymd()}.json.gz`, { type: 'application/gzip' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'ClinicMate backup' }); await saveSettings({ lastBackup: ymd() }); data(el); } catch {} }
     else { toast('Sharing files is not supported in this browser; downloading instead'); await downloadBackup(); data(el); }
   };
   $('#persist', el) && ($('#persist', el).onclick = async () => { await DB.persist(); data(el); });

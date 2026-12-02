@@ -1,6 +1,6 @@
-# Clinic EMR (`/emr/`)
+# MedCortico's ClinicMate (`/emr/`)
 
-A web rebuild of the old iPad EMR app for the clinic. What differs from the old app, and why, is in [DEVIATIONS.md](DEVIATIONS.md).
+ClinicMate by MedCortico is a web rebuild of the old iPad EMR app for the clinic. What differs from the old app, and why, is in [DEVIATIONS.md](DEVIATIONS.md).
 
 - **Private page.** Nothing on the main site links to it, and it is `noindex, nofollow`. It is not listed in `robots.txt`, because that file is public and would show the path. Anyone with the URL can still open the app, but it opens empty: there is no patient data on the server.
 - **Where the data lives.** All patients and visits are stored in the browser's IndexedDB on the device where they were entered or imported. Nothing is sent to any server. The service worker caches only app files and medicine lists.
@@ -25,7 +25,7 @@ The file contains 2,550 patients, 9,314 visits, 5,555 vitals, 1,594 lab results,
 ## Keeping data safe
 
 - **Back up.** Settings → Backup & data → *Back up everything* downloads a `.json.gz` with every record. *Share backup file* sends it through the share sheet (for example WhatsApp to yourself). The dashboard reminds you after 7 days (you can change this).
-- **Passcode.** Settings → Passcode sets a 4-digit lock that comes back after a set number of idle minutes. It keeps people at the desk out. It is not encryption, so also use the computer's own login and disk encryption (BitLocker / FileVault).
+- **Passcode.** Every device starts locked with the clinic's 4-digit passcode (ask the doctor; only its salted hash is in the code). Settings → Passcode changes it or turns it off. The lock comes back after a set number of idle minutes, covers the screen without closing it (an open consult or form is still there after unlocking), and stays when "Remove all data" is used. It keeps people at the desk out. It is not encryption, so also use the computer's own login and disk encryption (BitLocker / FileVault).
 - **Protected storage.** Settings → Backup & data → *Ask browser* asks the browser not to clear the data when the disk runs low.
 - Use one browser on one main device. To move to another device: Backup there, then Restore here.
 

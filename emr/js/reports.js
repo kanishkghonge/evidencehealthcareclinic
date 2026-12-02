@@ -30,7 +30,7 @@ async function pregnancy(el, sub) {
     rows.sort((a, b) => a.edd.localeCompare(b.edd));
     el.innerHTML = `<div class="toolbar"><div class="seg">${[['all', 'All'], ['this', 'Due this month'], ['next', 'Due next month']].map(([k, l]) => `<button data-r="${k}" class="${range === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="seg">${[['lmp', 'EDD by LMP'], ['usg', 'EDD by USG']].map(([k, l]) => `<button data-b="${k}" class="${by === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <span class="muted">${rows.length} pregnant patients</span><button class="btn sm ghost right" id="csv">Export CSV</button></div>
+      <span class="muted">${rows.length} pregnant patient${rows.length === 1 ? '' : 's'}</span><button class="btn sm ghost right" id="csv">Export CSV</button></div>
       <div class="card tscroll" style="padding:0"><table class="t"><thead><tr><th>Patient</th><th>Age</th><th>GPAL</th><th>LMP</th><th>EDD</th><th>GA today</th><th>Last visit</th><th></th></tr></thead><tbody>
       ${rows.map(({ p, pi, edd, ga }) => { const d = daysBetween(ymd(), edd); return `<tr><td>${ptLink(p)}</td><td>${esc(age(p.dob))}</td><td>${esc(Object.entries(p.obstetric?.gpale || {}).map(([a, b]) => a + b).join(' '))}</td><td>${fmtD(pi.lmp)}</td><td><b>${fmtD(edd)}</b>${d < 0 ? ' <span class="badge red">past</span>' : d <= 14 ? ' <span class="badge amber">soon</span>' : ''}</td><td>${esc(ga)}</td><td>${p.lastVisit ? fmtD(p.lastVisit) : ''}${p.lastVisit && daysBetween(p.lastVisit, ymd()) > 35 ? ' <span class="badge red">overdue</span>' : ''}</td><td><a class="btn sm wa" target="_blank" rel="noopener" href="${waLink(p.mobile, `Namaste ${p.name}, `, S.settings.cc)}">WA</a></td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">No pregnant patients in this range.</td></tr>'}</tbody></table></div>`;
     $$('[data-r]', el).forEach((b) => (b.onclick = () => { range = b.dataset.r; draw(); }));
@@ -138,7 +138,15 @@ export async function renderAnalytics(app) {
     const rev = bills.filter((b) => b.date >= from).reduce((a, b) => a + (+b.paid || 0), 0);
     const per = days && days <= 31 ? 'D' : days && days <= 120 ? 'W' : 'M';
     const series = {}; for (const v of rows) { const k = bucketKey(v.date, per); series[k] = (series[k] || 0) + 1; }
-    const keys = Object.keys(series).sort();
+    // every day / week / month in the range, including the empty ones, so gaps show as gaps
+    const keys = [];
+    const start = days ? from : (rows.reduce((a, v) => (v.date < a ? v.date : a), ymd())).slice(0, 10);
+    for (let d = start; d <= ymd() && keys.length < 400;) {
+      const k = bucketKey(d, per);
+      if (keys[keys.length - 1] !== k) keys.push(k);
+      if (per === 'M') { const p = parseD(d); d = ymd(new Date(p.getFullYear(), p.getMonth() + 1, 1)); } else d = addDays(d, per === 'W' ? 7 : 1);
+    }
+    if (per === 'W' && keys[keys.length - 1] !== bucketKey(ymd(), 'W')) keys.push(bucketKey(ymd(), 'W'));
     const top = (fn) => { const c = {}; for (const v of rows) for (const n of fn(v)) { const k = norm(n); if (!k) continue; (c[k] ||= { n, c: 0 }).c++; } return Object.values(c).sort((a, b) => b.c - a.c).slice(0, 25); };
     const lists = { symptoms: () => top((v) => (v.complaints || []).map((x) => x.n)), diagnosis: () => top((v) => (v.diagnosis || []).map((x) => x.n)), medicines: () => top((v) => (v.meds || []).map((x) => x.n)), investigations: () => top((v) => (v.tests || []).map((x) => x.n)), findings: () => top((v) => (v.findings || []).map((x) => x.n)) };
     const L = lists[tab](); const max = Math.max(1, ...L.map((x) => x.c));
@@ -147,7 +155,7 @@ export async function renderAnalytics(app) {
       <div class="card"><h3>Visits</h3><svg class="chart" id="ac"></svg></div>
       <div class="card"><div class="tabs" style="position:static">${Object.keys(lists).map((k) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
       <div class="bars">${L.map((x) => `<div class="b"><span class="ellip" title="${esc(x.n)}">${esc(x.n)}</span><i style="width:${(100 * x.c) / max}%"></i><b>${x.c}</b></div>`).join('') || '<div class="empty">No data in this range.</div>'}</div></div>`;
-    drawChart($('#ac', el), keys.map((k) => [per === 'M' ? fmtD(k + '-01').slice(3) : fmtD(k).slice(0, 6), series[k]]), { bars: true });
+    drawChart($('#ac', el), keys.map((k) => [per === 'M' ? fmtD(k + '-01').slice(3) : fmtD(k).slice(0, 6), series[k] || 0]), { bars: true });
     $$('[data-d]', el).forEach((b) => (b.onclick = () => { days = +b.dataset.d; draw(); }));
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
   };

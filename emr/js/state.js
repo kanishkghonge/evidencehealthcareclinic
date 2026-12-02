@@ -72,13 +72,21 @@ export function loadMc() {
 export async function saveSettings(patch) { Object.assign(S.settings, patch); await DB.kvSet('settings', S.settings); }
 
 // ---------- patients ----------
-export function nextOfficeId() { return `${S.settings.officePrefix}${S.settings.officeNext}`; }
+// The next free office ID. The number is forced to a whole number (a cleared settings box must not
+// turn 1 into "1", "11", "111"…) and skips any ID already in use, e.g. after an import.
+function nextOfficeNum() {
+  const used = new Set([...S.patients.values()].map((p) => String(p.officeId || '').toLowerCase()));
+  let n = Math.max(1, Math.floor(+S.settings.officeNext) || 1);
+  while (used.has(`${S.settings.officePrefix}${n}`.toLowerCase())) n++;
+  return n;
+}
+export function nextOfficeId() { return `${S.settings.officePrefix}${nextOfficeNum()}`; }
 export async function savePatient(p) {
   const isNew = !p.id;
   if (isNew) {
     p.id = uid('P');
     p.createdAt = nowLocal();
-    if (!p.officeId) { p.officeId = nextOfficeId(); await saveSettings({ officeNext: S.settings.officeNext + 1 }); }
+    if (!p.officeId) { const n = nextOfficeNum(); p.officeId = `${S.settings.officePrefix}${n}`; await saveSettings({ officeNext: n + 1 }); }
   }
   p.updatedAt = nowLocal();
   await DB.put('patients', p);
@@ -89,13 +97,16 @@ export function searchPatients(q, limit = 60) {
   const all = [...S.patients.values()];
   q = q.trim();
   if (!q) return [];
-  const digits = q.replace(/\D/g, '');
+  // a typed or pasted phone number: only digits, spaces, + - ( ); "+91 98…" or "098…" match the 10-digit number
+  const isPhone = /^[\d\s()+-]+$/.test(q);
+  let digits = isPhone ? q.replace(/\D/g, '') : '';
+  if (digits.length > 10) digits = digits.slice(-10);
   const nq = norm(q);
   const out = [];
   for (const p of all) {
     let s = 0;
-    if (digits.length >= 3 && (p.mobile || '').includes(digits)) s = 3;
-    else if ((p.officeId || '').toLowerCase() === q.toLowerCase()) s = 4;
+    if ((p.officeId || '').toLowerCase() === q.toLowerCase()) s = 4;
+    else if (digits.length >= 3 && [p.mobile, p.mobile2].some((m) => String(m || '').replace(/\D/g, '').includes(digits))) s = 3;
     else {
       const n = norm(p.name);
       if (n.startsWith(nq)) s = 3; else if (n.includes(' ' + nq)) s = 2; else if (n.includes(nq)) s = 1;
@@ -228,8 +239,8 @@ export function mcMeds(q) {
   });
 }
 export function guessCat(n) {
-  const m = String(n).toLowerCase().match(/\b(tablet|tab|capsule|cap|syrup|syp|injection|inj|suspension|drops?|cream|gel|ointment|sachet|powder|pessary|suppository|lotion|spray|soap|vaginal)\b/);
-  const map = { tab: 'Tablet', tablet: 'Tablet', cap: 'Capsule', capsule: 'Capsule', syp: 'Syrup', syrup: 'Syrup', suspension: 'Syrup', inj: 'Injection', injection: 'Injection', drop: 'Drops', drops: 'Drops', cream: 'Cream', gel: 'Gel', ointment: 'Ointment', sachet: 'Sachet', powder: 'Powder', pessary: 'Pessary', suppository: 'Suppository', lotion: 'Lotion', spray: 'Spray', vaginal: 'Vaginal' };
+  const m = String(n).toLowerCase().match(/\b(tablet|tab|capsule|cap|syrup|syp|injection|inj|infusion|suspension|drops?|cream|gel|ointment|sachet|powder|pessary|suppository|lotion|spray|soap|vaginal)\b/);
+  const map = { tab: 'Tablet', tablet: 'Tablet', cap: 'Capsule', capsule: 'Capsule', syp: 'Syrup', syrup: 'Syrup', suspension: 'Syrup', inj: 'Injection', injection: 'Injection', infusion: 'Injection', drop: 'Drops', drops: 'Drops', cream: 'Cream', gel: 'Gel', ointment: 'Ointment', sachet: 'Sachet', powder: 'Powder', pessary: 'Pessary', suppository: 'Suppository', lotion: 'Lotion', spray: 'Spray', vaginal: 'Vaginal' };
   return m ? map[m[1]] : '';
 }
 export const CAT_PREFIX = { Tablet: 'TAB', Capsule: 'CAP', Syrup: 'SYP', Injection: 'INJ', Drops: 'DRP', Cream: 'CRM', Gel: 'GEL', Ointment: 'OINT', Sachet: 'SAC', Powder: 'POW', Pessary: 'PESS', Suppository: 'SUPP', Lotion: 'LOT', Spray: 'SPR', Soap: 'SOAP', Vaginal: 'VAG', 'Vaginal Tablet': 'V-TAB', 'Vaginal Gel': 'V-GEL' };
@@ -245,7 +256,7 @@ export function defaultDose(med) {
 
 // ---------- import / backup ----------
 export async function importData(obj, onStep = () => {}) {
-  if (obj?.format !== 'evhc-emr') throw new Error('This file is not a Clinic EMR import or backup file.');
+  if (obj?.format !== 'evhc-emr') throw new Error('This file is not a ClinicMate import or backup file.');
   const stores = ['patients', 'visits', 'vitals', 'labs', 'vaccinations', 'certificates', 'attachments', 'bills'];
   const mock = obj.source === 'mock';
   if (mock) {
@@ -313,7 +324,7 @@ export async function buildBackup() {
 export async function downloadBackup() {
   const o = await buildBackup();
   const blob = await gzip(JSON.stringify(o));
-  const name = `clinic-emr-backup-${ymd()}.json.gz`;
+  const name = `clinicmate-backup-${ymd()}.json.gz`;
   download(name, blob);
   await saveSettings({ lastBackup: ymd() });
   return { name, blob };
@@ -331,7 +342,12 @@ export async function removeMock() {
   return n;
 }
 export async function wipeAll() {
+  // the passcode stays: removing the data must not also unlock the device
+  const pin = await DB.kvGet('pin');
+  const { lockOn, lockMins, pinOff } = S.settings;
   for (const s of Object.keys(DB.STORES)) await DB.clear(s);
+  if (pin) await DB.kvSet('pin', pin);
+  await DB.kvSet('settings', { lockOn, lockMins, pinOff });
   _allVisits = null; symIndex = null;
   await load();
 }
