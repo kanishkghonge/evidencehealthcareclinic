@@ -76,7 +76,7 @@ export async function lockNow() {
   // An overlay, so whatever was on screen (a consult, an open form) is still there after unlocking.
   const box = document.createElement('div');
   box.className = 'lock';
-  box.innerHTML = `<div class="lock-box"><div class="lock-brand">${BRAND.app}<small>by ${BRAND.by}</small></div><div style="font-size:2.2rem">🔒</div><h2 style="font-weight:500">Enter Passcode</h2>
+  box.innerHTML = `<div class="lock-box"><div class="lock-brand"><img class="logo-white" src="medcortico-logo.svg" alt="">${BRAND.app}<small>by ${BRAND.by}</small></div><div style="font-size:2.2rem">🔒</div><h2 style="font-weight:500">Enter Passcode</h2>
     <div class="dots">${'<i></i>'.repeat(4)}</div><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join('')}<span></span><button data-k="0">0</button><button class="txt" data-k="del">Delete</button></div></div>`;
   document.body.appendChild(box);
   document.body.classList.add('is-locked');
@@ -131,7 +131,7 @@ async function renderDashboard() {
   const fuToday = visits.filter((v) => v.followUp?.date === today && latestByPt[v.patientId] === v.date).length;
   const backupDue = !empty && (!st.lastBackup || daysBetween(st.lastBackup, today) >= (st.backupDays || 7));
   const n = (x, one, many) => `<span class="n">${x || 'No'}</span> ${x === 1 ? one : many}`;
-  app.innerHTML = `${topbar(`<span class="brand">${BRAND.app}</span> <small class="brand-by">by ${BRAND.by}</small>`, { back: '', right: `<button class="btn sm" data-lock ${st.lockOn ? '' : 'hidden'}>🔒 Lock</button>` })}
+  app.innerHTML = `${topbar(`<img class="brand-logo logo-white" src="medcortico-logo.svg" alt=""><span class="brand">${BRAND.app}</span> <small class="brand-by">by ${BRAND.by}</small>`, { back: '', right: `<button class="btn sm" data-lock ${st.lockOn ? '' : 'hidden'}>🔒 Lock</button>` })}
   <div class="dash">
     <div>
       <div class="card">

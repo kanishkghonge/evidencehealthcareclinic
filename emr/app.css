@@ -211,6 +211,10 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f
 body.is-locked #app, body.is-locked #modal-root, body.is-locked #toast { visibility: hidden; }
 .lock-box { text-align: center; width: 300px; padding: 20px 0; }
 .lock-brand { font-size: 1.6rem; font-weight: 700; letter-spacing: .3px; margin-bottom: 18px; }
+.lock-brand img { display: block; height: 46px; margin: 0 auto 10px; }
+.logo-white { filter: brightness(0) invert(1); } /* the blue MedCortico mark, in white on blue */
+.topbar .brand-logo { height: 24px; width: auto; vertical-align: -5px; margin-right: 8px; }
+.boot-logo { height: 56px; display: block; margin: 0 auto 10px; }
 .lock-brand small { display: block; font-size: .8rem; font-weight: 500; opacity: .85; letter-spacing: .4px; }
 /* brand */
 .topbar .brand { font-weight: 700; letter-spacing: .3px; }
