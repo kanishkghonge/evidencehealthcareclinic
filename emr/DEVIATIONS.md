@@ -33,7 +33,7 @@ The web app rebuilds the old iPad EMR as a web page. Most screens follow the ori
 | Templates | Top-bar button opened a picker (not captured) | Templates are a tab under Treatment. Save one from Preview or from any past Rx card. Templates hold complaints, findings, diagnosis, medicines, tests and advice. The old app's 203 per-medicine "medication templates" became that medicine's default dose. |
 | Clinic queue | Live Queue / All Patients, grouped by date | **Today's queue** (Waiting = checked in, Seen today, Yesterday) / **All patients** (by last visit). Use **Check in** on a patient to add them to Waiting. |
 | Patient search | Name | Name, mobile number (any part) or office ID. Pressing Enter opens the first match. |
-| Past Rx cards | Swipe one at a time | All past prescriptions in a scrolling column, newest first, each with Print, WhatsApp, Edit, Repeat and Save as template. |
+| Past Rx cards | Swipe one at a time | Same: a slideshow, one prescription at a time, newest first. Swipe (touch, trackpad or mouse drag), the ‹ › buttons, the ← → keys or the dots move between them; "3 of 35" shows where you are. Each card has Print, WhatsApp, Edit, Repeat and Save as template. |
 | Unsaved consult | Lost on exit | Saved as a draft as you work. If you leave, it reopens the next time you start a consult for that patient. |
 | Medical history | Free text | Free text plus **high-risk tags** (Hypertension, GDM, Previous LSCS, Rh negative…), which show as red badges in the patient header. |
 | Obstetric history | Q&A form per pregnancy | One editor: GPALE boxes with **Count from list**, one row per pregnancy (type, mode, child, weight, year, notes), and **Mark currently pregnant** with LMP and EDD by USG. |

@@ -232,18 +232,84 @@ function rxCardBody(v) {
     v.privateNote ? `<p class="muted small"><b>Private note:</b> ${esc(v.privateNote)}</p>` : '',
   ].join('');
 }
+// Past prescriptions as a slideshow: one card at a time, newest first. Swipe (touch or trackpad),
+// the ‹ › buttons or the ← → keys move between them. Older cards are added as you get near the end.
+const RX_BATCH = 15;
+function rxCardHtml(v, i, n) {
+  return `<div class="rxcard" data-v="${i}">
+    <div class="rxcard-h"><div class="rx">℞</div><div class="grow"><div style="font-weight:700;font-size:1.15rem">${fmtD(v.date)}</div><div class="muted small">${relDay(v.date) || fmtT(v.date)}${v.src === 'import' ? ' · imported' : ''}</div></div>
+      <span class="muted small">${i + 1} of ${n}</span></div>
+    <div class="rxcard-b">${rxCardBody(v) || '<span class="muted">Empty visit</span>'}</div>
+    <div class="rxcard-f"><button class="btn sm" data-a="print">🖨 Print</button><button class="btn sm wa" data-a="wa">WhatsApp</button><button class="btn sm ghost" data-a="edit">✎ Edit</button><button class="btn sm ghost" data-a="repeat">↻ Repeat</button><button class="btn sm ghost" data-a="tmpl">Save as template</button><button class="btn sm ghost right" data-a="del" title="Delete">🗑</button></div></div>`;
+}
+let rxGo = null; // moves the slideshow on screen, for the arrow keys
+document.addEventListener('keydown', (e) => {
+  if (!rxGo || !$('#rx-track') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || $('#modal-root').children.length || document.body.classList.contains('is-locked')) return;
+  e.preventDefault(); rxGo(e.key === 'ArrowRight' ? 1 : -1);
+});
 function drawRxCards(ctx) {
   const col = $('#rx-col');
+  rxGo = null;
   if (!ctx.visits.length) return;
-  const lim = state.rxLimit || 8;
-  col.innerHTML = ctx.visits.slice(0, lim).map((v, i) => `<div class="rxcard" data-v="${i}">
-    <div class="rxcard-h"><div class="rx">℞</div><div class="grow"><div style="font-weight:700;font-size:1.15rem">${fmtD(v.date)}</div><div class="muted small">${relDay(v.date) || fmtT(v.date)}${v.src === 'import' ? ' · imported' : ''}</div></div>
-      <span class="muted small">${i + 1} of ${ctx.visits.length}</span></div>
-    <div class="rxcard-b">${rxCardBody(v) || '<span class="muted">Empty visit</span>'}</div>
-    <div class="rxcard-f"><button class="btn sm" data-a="print">🖨 Print</button><button class="btn sm wa" data-a="wa">WhatsApp</button><button class="btn sm ghost" data-a="edit">✎ Edit</button><button class="btn sm ghost" data-a="repeat">↻ Repeat</button><button class="btn sm ghost" data-a="tmpl">Save as template</button><button class="btn sm ghost right" data-a="del" title="Delete">🗑</button></div></div>`).join('')
-    + (ctx.visits.length > lim ? `<button class="btn block ghost" id="rx-more">Show ${Math.min(20, ctx.visits.length - lim)} older prescriptions</button>` : '');
+  const n = ctx.visits.length;
+  let shown = Math.min(n, RX_BATCH), at = 0;
+  col.innerHTML = `<div class="rxshow">
+    <div class="rxnav"><button class="icon-btn" data-nav="-1" title="Newer (←)" aria-label="Newer prescription">‹</button>
+      <div class="grow"><b>Prescriptions</b> <span class="muted small" id="rx-pos"></span><div class="rxdots" id="rx-dots"></div></div>
+      <button class="icon-btn" data-nav="1" title="Older (→)" aria-label="Older prescription">›</button></div>
+    <div class="rxtrack" id="rx-track">${ctx.visits.slice(0, shown).map((v, i) => rxCardHtml(v, i, n)).join('')}</div></div>`;
+  const track = $('#rx-track', col);
+  const more = () => { if (shown >= n) return; const next = Math.min(n, shown + RX_BATCH); track.insertAdjacentHTML('beforeend', ctx.visits.slice(shown, next).map((v, i) => rxCardHtml(v, shown + i, n)).join('')); shown = next; };
+  const show = () => {
+    $('#rx-pos', col).textContent = `${at + 1} of ${n}`;
+    $('[data-nav="-1"]', col).disabled = at === 0; $('[data-nav="1"]', col).disabled = at >= n - 1;
+    // up to 12 dots around the current card, so a long history stays readable
+    const a = Math.max(0, Math.min(at - 5, n - 12)), b = Math.min(n, a + 12);
+    $('#rx-dots', col).innerHTML = Array.from({ length: b - a }, (_, k) => `<i class="${a + k === at ? 'on' : ''}" data-dot="${a + k}"></i>`).join('');
+    if (at >= shown - 3) more();
+  };
+  // a move by button, key or dot owns the scroll until it arrives, so the half-way position of the
+  // animation never resets the counter; any touch, wheel or drag hands control back to the swipe
+  let target = null, targetT = 0;
+  const goTo = (i) => {
+    i = Math.max(0, Math.min(n - 1, i)); while (i >= shown) more();
+    target = i; targetT = Date.now(); at = i; show();
+    track.scrollTo({ left: i * track.clientWidth, behavior: Math.abs(track.scrollLeft / Math.max(1, track.clientWidth) - i) > 3 ? 'auto' : 'smooth' });
+  };
+  rxGo = (d) => goTo(at + d);
+  const userTakes = () => { target = null; };
+  track.addEventListener('touchstart', userTakes, { passive: true }); track.addEventListener('wheel', userTakes, { passive: true });
+  // swiping moves the track; keep the counter in step once it settles
+  let st; track.onscroll = () => { clearTimeout(st); st = setTimeout(() => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (target !== null) { if (i === target || Date.now() - targetT > 1500) target = null; else return; }
+    if (i !== at) { at = i; show(); }
+  }, 80); };
+  // with a mouse: drag the card sideways (touch screens and trackpads swipe natively)
+  let drag = null, dragged = false;
+  track.onpointerdown = (e) => { if (e.pointerType !== 'mouse' || e.button !== 0) return; drag = { x: e.clientX, left: track.scrollLeft }; dragged = false; };
+  track.onpointermove = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!dragged && Math.abs(dx) < 8) return;
+    if (!dragged) { dragged = true; target = null; track.style.scrollSnapType = 'none'; track.setPointerCapture(e.pointerId); track.classList.add('dragging'); }
+    track.scrollLeft = drag.left - dx;
+  };
+  const endDrag = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x; drag = null;
+    if (!dragged) return;
+    track.classList.remove('dragging'); track.style.scrollSnapType = '';
+    const w = track.clientWidth; const from = Math.round((track.scrollLeft + dx) / w); // the card the drag started on
+    goTo(Math.abs(dx) > w * 0.15 ? from + (dx < 0 ? 1 : -1) : from);
+  };
+  track.onpointerup = endDrag; track.onpointercancel = endDrag;
+  track.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true); // a drag is not a tap on a button
+  show();
   col.onclick = async (e) => {
-    if (e.target.id === 'rx-more') { state.rxLimit = lim + 20; drawRxCards(ctx); return; }
+    const nav = e.target.closest('[data-nav]'); if (nav) { goTo(at + +nav.dataset.nav); return; }
+    const dot = e.target.closest('[data-dot]'); if (dot) { goTo(+dot.dataset.dot); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const v = ctx.visits[+b.closest('[data-v]').dataset.v];
     const p = ctx.p;

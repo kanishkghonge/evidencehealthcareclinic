@@ -95,7 +95,7 @@ label { display: block; font-size: .85rem; color: var(--ink2); margin: 0 0 4px; 
 
 /* clinic workspace */
 .clinic { display: grid; grid-template-columns: 330px 1fr; height: 100vh; height: 100dvh; }
-.clinic.collapsed { grid-template-columns: 0 1fr; }
+.clinic.collapsed { grid-template-columns: 1fr; } /* the hidden list takes no column, so the chart gets the whole width */
 .clinic.collapsed .plist { display: none; }
 .plist { background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .plist-top { display: flex; gap: 8px; align-items: center; padding: 10px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
@@ -119,6 +119,19 @@ label { display: block; font-size: .85rem; color: var(--ink2); margin: 0 0 4px; 
 .gpal { display: flex; gap: 26px; font-size: 1.5rem; margin: 6px 0 10px 8px; }
 .gpal sub { font-size: .9rem; color: var(--blue-d); }
 .rxcard { background: #fff; border-radius: var(--r); box-shadow: var(--sh); margin-bottom: 14px; overflow: hidden; }
+/* past prescriptions: a slideshow, one card per slide */
+#rx-col, .rxshow { min-width: 0; }
+.rxnav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rxnav .icon-btn { width: 40px; height: 40px; border-radius: 50%; background: #fff; box-shadow: var(--sh); font-size: 1.6rem; line-height: 1; color: var(--blue); }
+.rxnav .icon-btn:disabled { opacity: .35; cursor: default; }
+.rxnav .grow { text-align: center; }
+.rxdots { display: flex; justify-content: center; gap: 6px; margin-top: 5px; }
+.rxdots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); cursor: pointer; }
+.rxdots i.on { background: var(--blue); }
+.rxtrack { display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; gap: 0; }
+.rxtrack::-webkit-scrollbar { display: none; }
+.rxtrack.dragging { cursor: grabbing; user-select: none; }
+.rxtrack .rxcard { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; margin: 2px 0 14px; }
 .rxcard-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .rxcard-h .rx { width: 36px; height: 36px; border-radius: 50%; background: var(--blue-l); color: var(--blue-d); display: grid; place-items: center; font-weight: 700; font-family: Georgia, serif; }
 .rxcard-b { padding: 12px 16px; font-size: .92rem; }
@@ -273,7 +286,12 @@ body.is-locked #app, body.is-locked #modal-root, body.is-locked #toast { visibil
 
 @media (max-width: 1000px) {
   .dash { grid-template-columns: 1fr; }
-  .pcols { grid-template-columns: 1fr; }
+  .pcols { grid-template-columns: minmax(0, 1fr); } /* minmax: the slideshow's row of cards must not widen the column */
+  /* patient header (narrow chart beside the list, or a phone): name beside the photo, buttons wrap below */
+  .phead { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+  .phead > .grow { flex: 1 1 160px; min-width: 0; }
+  .phead > .grow + .btn { margin-left: auto; }
+  .phead .nm { font-size: 1.1rem; }
   .clinic { grid-template-columns: 280px 1fr; }
   .prevwrap { grid-template-columns: 1fr; height: auto; }
   .cbody { grid-template-columns: 1fr; grid-auto-rows: max-content; align-content: start; overflow-y: auto; } .cpane { overflow: visible; min-height: auto; } .cpane + .cpane { border-left: 0; border-top: 1px solid var(--line); }
@@ -286,11 +304,6 @@ body.is-locked #app, body.is-locked #modal-root, body.is-locked #toast { visibil
   .grid3, .grid4 { grid-template-columns: 1fr 1fr; }
   .tb-tool { min-width: 44px; padding: 4px 6px; } .tb-tool span { display: none; }
   .bottombar .who { display: none; }
-  /* patient header: name on its own line, buttons below it */
-  .phead { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
-  .phead > .grow { flex: 1 1 160px; min-width: 0; }
-  .phead > .grow + .btn { margin-left: auto; }
-  .phead .nm { font-size: 1.1rem; }
   .pmain { min-width: 0; overflow-x: hidden; }
   /* consult toolbar: one row that scrolls sideways instead of wrapping into three */
   .consult .topbar { flex-wrap: nowrap; }
