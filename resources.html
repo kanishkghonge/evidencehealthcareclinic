@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Knowledge Hub | Evidence HealthCare Clinic</title>
+    <meta name="description" content="Free health tools and doctor-written articles: perimenopause quiz, PCOS screening, pregnancy checklist, gynae screening planner and intimate health assessment.">
+    <meta name="theme-color" content="#0284c7">
     <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -177,6 +179,7 @@
             .blog-info { padding: 2rem; }
         }
     </style>
+    <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
@@ -207,7 +210,16 @@
         
         <h2 class="section-title"><i class="fas fa-stethoscope"></i> Interactive Tools</h2>
         <div class="grid-layout">
-            
+
+            <div class="resource-card pink">
+                <div class="icon-wrapper" style="background: var(--accent-light); color: var(--accent);">
+                    <i class="fas fa-fire-flame-curved"></i>
+                </div>
+                <h3>Perimenopause Quiz</h3>
+                <p>Hot flushes, poor sleep, mood swings or changing periods? Find out which stage you may be in and how strongly your symptoms are affecting you, using the Menopause Rating Scale.</p>
+                <a href="perimenopause-quiz.html" class="btn-card">Take the Quiz</a>
+            </div>
+
             <div class="resource-card green">
                 <div class="icon-wrapper" style="background: #d1fae5; color: #10b981;">
                     <i class="fas fa-calendar-alt"></i>
@@ -329,5 +341,6 @@
             });
         });
     </script>
+    <script src="assets/site.js" defer></script>
 </body>
 </html>

@@ -3,7 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Evidence HealthCare Clinic | Premium Care</title>
+    <title>Evidence HealthCare Clinic, Sector 108 Noida | Gynaecologist & Ultrasound</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Evidence HealthCare Clinic, Noida | Gynaecology & Ultrasound">
+    <meta property="og:description" content="Unhurried, evidence-based care from Dr. Sanchita Dube Ghonge (gynaecologist) and Dr. Nitin P. Ghonge (radiologist). Sector 108, Noida Expressway.">
+    <meta property="og:image" content="photos/main%20logo.JPG">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MedicalClinic",
+      "name": "Evidence HealthCare Clinic",
+      "image": "photos/main%20logo.JPG",
+      "telephone": ["+91-99991-08487", "+91-120-4261400"],
+      "email": "evidencehealthcareclinic@gmail.com",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "D-108, Sector 108, Gate No. 1, near CNG Station, Noida Expressway",
+        "addressLocality": "Noida",
+        "addressRegion": "Uttar Pradesh",
+        "postalCode": "201304",
+        "addressCountry": "IN"
+      },
+      "medicalSpecialty": ["Gynecologic", "Obstetric", "Radiography"],
+      "availableService": [
+        {"@type": "MedicalProcedure", "name": "High-risk pregnancy care"},
+        {"@type": "MedicalProcedure", "name": "Ultrasound and Color Doppler"},
+        {"@type": "MedicalProcedure", "name": "Fetal anomaly scan and fetal echo"},
+        {"@type": "MedicalProcedure", "name": "Perimenopause and menopause care"},
+        {"@type": "MedicalProcedure", "name": "PCOS management"},
+        {"@type": "MedicalProcedure", "name": "Vaginal LASER and PRP therapy"},
+        {"@type": "MedicalProcedure", "name": "Radiology second opinion"}
+      ],
+      "employee": [
+        {"@type": "Physician", "name": "Dr. Sanchita Dube Ghonge", "medicalSpecialty": "Obstetric"},
+        {"@type": "Physician", "name": "Dr. Nitin P. Ghonge", "medicalSpecialty": "Radiography"}
+      ]
+    }
+    </script>
+    <meta name="description" content="Evidence HealthCare Clinic, Sector 108 Noida: gynaecologist Dr. Sanchita Dube Ghonge and radiologist Dr. Nitin P. Ghonge. High-risk pregnancy, ultrasound, 2nd opinions, menopause care and LASER/PRP therapy.">
+    <meta name="theme-color" content="#0284c7">
     <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -292,6 +330,21 @@
         }
         .laser-popup .close-btn:hover { color: var(--text-dark); transform: rotate(90deg); }
 
+        /* --- PERIMENOPAUSE QUIZ PROMO --- */
+        .quiz-promo { padding: 0 5% 6rem; }
+        .quiz-promo-inner {
+            max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 2rem;
+            background: linear-gradient(135deg, var(--accent-light), #fff 60%, var(--primary-light));
+            border: 1px solid #fbcfe8; border-radius: 24px; padding: 2.5rem 3rem;
+            box-shadow: 0 20px 40px rgba(236, 72, 153, 0.08);
+        }
+        .quiz-promo-icon { flex-shrink: 0; width: 72px; height: 72px; border-radius: 20px; background: white; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--accent); box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        .quiz-promo-text { flex: 1; }
+        .quiz-promo-text h2 { font-size: 1.9rem; margin-bottom: 0.4rem; }
+        .quiz-promo-text p { font-size: 1.05rem; }
+        .quiz-promo .btn-pink { flex-shrink: 0; padding: 1rem 2.2rem; }
+        a.serv-card { display: block; color: inherit; }
+
         /* Footer */
         footer { background: var(--text-dark); color: #cbd5e1; padding: 6rem 5% 3rem; }
         .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4rem; max-width: 1200px; margin: 0 auto; }
@@ -334,8 +387,14 @@
             .serv-card { padding: 2rem 1.5rem; }
             
             .laser-popup { bottom: 20px; right: 20px; left: 20px; max-width: none; }
+
+            .quiz-promo { padding: 0 5% 4rem; }
+            .quiz-promo-inner { flex-direction: column; text-align: center; padding: 2rem 1.5rem; gap: 1rem; }
+            .quiz-promo-text h2 { font-size: 1.6rem; }
+            .quiz-promo .btn-pink { width: 100%; }
         }
     </style>
+    <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
@@ -465,6 +524,17 @@
         </div>
     </section>
 
+    <section class="quiz-promo reveal" aria-label="Perimenopause quiz">
+        <div class="quiz-promo-inner">
+            <div class="quiz-promo-icon"><i class="fas fa-fire-flame-curved"></i></div>
+            <div class="quiz-promo-text">
+                <h2>Is it perimenopause?</h2>
+                <p>Answer 14 quick questions to see which stage you may be in and how much your symptoms are affecting you. Private, free, no sign-up.</p>
+            </div>
+            <a href="perimenopause-quiz.html" class="btn-pink">Take the Quiz</a>
+        </div>
+    </section>
+
     <section id="why-evidence" class="why-evidence">
         <div class="orb orb-pink"></div>
         <div class="why-content reveal">
@@ -489,7 +559,7 @@
         <div class="spec-grid">
             <div class="spec-card reveal delay-1">
                 <div class="spec-img-wrapper">
-                    <img src="photos/dr%20sanchita%20dube.jpeg" alt="Dr Sanchita" class="spec-img">
+                    <img src="photos/dr%20sanchita%20dube.jpeg" alt="Dr. Sanchita Dube Ghonge, obstetrician and gynaecologist" class="spec-img" loading="lazy" decoding="async">
                 </div>
                 <div class="spec-info">
                     <h3>Dr. Sanchita Dube Ghonge</h3>
@@ -500,7 +570,7 @@
             </div>
             <div class="spec-card reveal delay-2">
                 <div class="spec-img-wrapper">
-                    <img src="photos/dr%20nitin%20p%20ghonge.jpg" alt="Dr Nitin" class="spec-img">
+                    <img src="photos/dr%20nitin%20p%20ghonge.jpg" alt="Dr. Nitin P. Ghonge, radiologist and ultrasonologist" class="spec-img" loading="lazy" decoding="async">
                 </div>
                 <div class="spec-info">
                     <h3>Dr. Nitin P. Ghonge</h3>
@@ -548,6 +618,12 @@
                 <h3>Gynecologic Endocrinology</h3>
                 <p>Expert diagnosis and management of hormonal imbalances, PCOS/PMOS, and complex infertility issues.</p>
             </div>
+            <a href="perimenopause-quiz.html" class="serv-card pink-accent reveal">
+                <div class="icon-wrapper"><i class="fas fa-fire-flame-curved"></i></div>
+                <h3>Perimenopause &amp; Menopause</h3>
+                <p>Hot flushes, poor sleep, mood changes or irregular periods in your 40s? Personalised, evidence-based care including HRT when right for you.</p>
+                <span style="display:inline-block; margin-top:1rem; font-weight:800; color:var(--accent);">Take the 3-minute quiz <i class="fas fa-arrow-right"></i></span>
+            </a>
         </div>
         <div class="reveal" style="text-align: center; margin-top: 5rem;">
             <a href="pricing.html" class="btn-pink" style="padding: 1.2rem 3rem; font-size: 1.1rem; box-shadow: 0 15px 35px rgba(236, 72, 153, 0.25);">View Transparent Pricing</a>
@@ -653,5 +729,6 @@
             }
         });
     </script>
+    <script src="assets/site.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perimenopause Quiz: Am I in Perimenopause? | Evidence HealthCare Clinic, Noida</title>
+    <meta name="description" content="Free 3-minute perimenopause quiz based on the Menopause Rating Scale. See which stage you may be in, how severe your symptoms are, and what can help. By Evidence HealthCare Clinic, Noida.">
+    <meta name="theme-color" content="#0284c7">
+    <meta property="og:title" content="Am I in perimenopause? Take the 3-minute quiz">
+    <meta property="og:description" content="Hot flushes, poor sleep, mood changes or irregular periods? Check your symptoms with the Menopause Rating Scale.">
+    <link rel="icon" type="image/jpeg" href="photos/favicon.JPG">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #0284c7; --primary-light: #e0f2fe; --primary-dark: #0369a1;
+            --accent: #ec4899; --accent-dark: #db2777; --accent-light: #fce7f3;
+            --bg-alt: #f8fafc; --text-dark: #0f172a; --text-main: #475569; --border-color: #e2e8f0;
+            --ok: #059669; --warn: #d97706; --high: #db2777;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-alt); color: var(--text-main); line-height: 1.6; }
+        h1, h2, h3, h4 { color: var(--text-dark); font-weight: 800; letter-spacing: -0.5px; }
+        a { text-decoration: none; color: inherit; }
+
+        nav {
+            position: fixed; width: 100%; top: 0; z-index: 1000;
+            background: rgba(255,255,255,0.95); padding: 1.2rem 5%;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 4px 30px rgba(0,0,0,0.04);
+        }
+        .logo img { height: 60px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: block; }
+        .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+        .nav-links a { font-size: 0.95rem; font-weight: 600; }
+        .nav-links a:hover { color: var(--primary); }
+        .nav-phone { font-weight: 700; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; }
+        .mobile-menu-btn { display: none; }
+
+        .btn-pink {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark)); color: #fff;
+            padding: 0.9rem 2rem; border-radius: 50px; font-weight: 700; font-size: 1rem; border: none; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            box-shadow: 0 10px 25px rgba(236,72,153,0.3); font-family: inherit;
+        }
+        .btn-ghost {
+            background: #fff; color: var(--text-dark); border: 2px solid var(--border-color);
+            padding: 0.8rem 1.6rem; border-radius: 50px; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit;
+        }
+        .btn-ghost:hover { border-color: var(--primary); color: var(--primary-dark); }
+
+        .page-header {
+            background: linear-gradient(160deg, #fdf2f8, #f0f9ff 60%, #fff);
+            padding: 170px 5% 7rem; text-align: center; border-bottom: 1px solid var(--border-color);
+        }
+        .page-header h1 { font-size: 3.4rem; margin-bottom: 1rem; letter-spacing: -1.5px; line-height: 1.15; }
+        .page-header p { font-size: 1.2rem; max-width: 680px; margin: 0 auto; }
+
+        .wrap { max-width: 760px; margin: -4rem auto 5rem; padding: 0 5%; position: relative; z-index: 10; }
+        .card {
+            background: #fff; border-radius: 24px; padding: 3rem; box-shadow: 0 20px 50px rgba(15,23,42,0.08);
+            border-top: 6px solid var(--accent);
+        }
+
+        /* Start screen */
+        .start { text-align: center; }
+        .start-icon { width: 84px; height: 84px; border-radius: 24px; background: var(--accent-light); color: var(--accent);
+            display: flex; align-items: center; justify-content: center; font-size: 2.3rem; margin: 0 auto 1.5rem; }
+        .start h2 { font-size: 1.9rem; margin-bottom: 0.75rem; }
+        .start > p { font-size: 1.1rem; margin-bottom: 1.75rem; }
+        .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 2rem; }
+        .fact { background: var(--bg-alt); border-radius: 14px; padding: 0.9rem 0.5rem; font-size: 0.9rem; font-weight: 600; color: var(--text-dark); }
+        .fact i { display: block; color: var(--primary); font-size: 1.2rem; margin-bottom: 4px; }
+
+        /* Quiz */
+        .quiz { display: none; }
+        .quiz-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; font-size: 0.9rem; font-weight: 700; }
+        .back-btn { background: none; border: none; color: var(--primary-dark); font: inherit; font-weight: 700; cursor: pointer; padding: 8px 4px; display: inline-flex; gap: 6px; align-items: center; }
+        .back-btn[hidden] { visibility: hidden; display: inline-flex; }
+        .progress { height: 8px; background: var(--border-color); border-radius: 10px; overflow: hidden; margin-bottom: 2rem; }
+        .progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.35s ease; }
+        .q-section { text-transform: uppercase; letter-spacing: 1.2px; font-size: 0.78rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem; }
+        .q-title { font-size: 1.6rem; line-height: 1.3; margin-bottom: 0.5rem; }
+        .q-help { font-size: 1rem; margin-bottom: 1.5rem; }
+        .options { display: grid; gap: 0.7rem; }
+        .opt {
+            width: 100%; text-align: left; padding: 1rem 1.2rem; min-height: 56px; border-radius: 14px; cursor: pointer;
+            border: 2px solid var(--border-color); background: #fff; color: var(--text-dark); font: inherit; font-size: 1.02rem; font-weight: 600;
+            display: flex; align-items: center; gap: 12px; transition: border-color .15s, background .15s;
+        }
+        .opt:hover { border-color: var(--accent); background: #fff7fb; }
+        .opt.selected { border-color: var(--accent); background: var(--accent-light); }
+        .opt .dot { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #fff; }
+        .opt.selected .dot { background: var(--accent); border-color: var(--accent); }
+        .opt.multi .dot { border-radius: 6px; }
+        .opt small { display: block; font-weight: 500; color: var(--text-main); font-size: 0.88rem; }
+        .sev-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+        .sev-scale .opt { flex-direction: column; text-align: center; justify-content: center; gap: 6px; padding: 0.9rem 0.3rem; font-size: 0.9rem; }
+        .sev-scale .bars { display: flex; gap: 3px; align-items: flex-end; height: 18px; }
+        .sev-scale .bars span { width: 5px; border-radius: 2px; background: #e2e8f0; }
+        .sev-scale .opt.selected .bars span.on, .sev-scale .opt:hover .bars span.on { background: var(--accent); }
+        .continue { margin-top: 1.5rem; width: 100%; }
+        .continue:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+        /* Results */
+        .results { display: none; }
+        .alert { border-radius: 14px; padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; display: flex; gap: 12px; font-size: 0.98rem; }
+        .alert i { margin-top: 4px; }
+        .alert.red { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        .alert.amber { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+        .alert strong { display: block; margin-bottom: 2px; }
+        .res-head { text-align: center; margin-bottom: 2rem; }
+        .res-kicker { text-transform: uppercase; letter-spacing: 1.2px; font-size: 0.78rem; font-weight: 800; color: var(--accent); }
+        .res-head h2 { font-size: 2rem; line-height: 1.2; margin: 0.4rem 0 0.6rem; }
+        .res-head p { font-size: 1.05rem; }
+        .score-row { display: flex; align-items: center; gap: 1.5rem; background: var(--bg-alt); border-radius: 18px; padding: 1.4rem 1.5rem; margin-bottom: 1.25rem; }
+        .score-ring { flex-shrink: 0; width: 96px; height: 96px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: conic-gradient(var(--ring, var(--accent)) calc(var(--pct, 0) * 1%), #e2e8f0 0); position: relative; }
+        .score-ring::before { content: ''; position: absolute; inset: 9px; background: var(--bg-alt); border-radius: 50%; }
+        .score-ring b, .score-ring span { position: relative; }
+        .score-ring b { font-size: 1.7rem; color: var(--text-dark); line-height: 1; }
+        .score-ring span { font-size: 0.75rem; font-weight: 700; }
+        .score-text h3 { font-size: 1.3rem; margin-bottom: 0.2rem; }
+        .score-text p { font-size: 0.98rem; }
+        .sub { margin-bottom: 1.75rem; }
+        .sub-item { margin-bottom: 0.9rem; }
+        .sub-label { display: flex; justify-content: space-between; font-weight: 700; color: var(--text-dark); font-size: 0.95rem; margin-bottom: 5px; gap: 10px; }
+        .sub-label em { font-style: normal; font-weight: 700; font-size: 0.85rem; }
+        .sub-track { height: 10px; background: #e2e8f0; border-radius: 10px; overflow: hidden; }
+        .sub-fill { height: 100%; border-radius: 10px; transition: width .6s ease; }
+        .advice h3 { font-size: 1.25rem; margin-bottom: 0.75rem; }
+        .advice ul { list-style: none; display: grid; gap: 0.75rem; margin-bottom: 1.75rem; }
+        .advice li { display: flex; gap: 12px; font-size: 1rem; background: #fff; border: 1px solid var(--border-color); border-radius: 14px; padding: 0.9rem 1rem; }
+        .advice li i { color: var(--primary); margin-top: 4px; width: 18px; text-align: center; flex-shrink: 0; }
+        .cta-box { background: linear-gradient(135deg, var(--accent-light), var(--primary-light)); border-radius: 18px; padding: 1.75rem; text-align: center; margin-bottom: 1.25rem; }
+        .cta-box h3 { font-size: 1.3rem; margin-bottom: 0.4rem; }
+        .cta-box p { margin-bottom: 1.2rem; }
+        .cta-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+        .res-tools { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
+        .disclaimer { font-size: 0.88rem; color: #64748b; text-align: center; font-style: italic; }
+
+        /* Info section */
+        .info { max-width: 760px; margin: 0 auto 5rem; padding: 0 5%; }
+        .info h2 { font-size: 1.7rem; margin-bottom: 1rem; }
+        .info h3 { font-size: 1.15rem; margin: 1.5rem 0 0.4rem; }
+        .info p { margin-bottom: 0.75rem; font-size: 1.02rem; }
+
+        footer { background: var(--text-dark); color: #cbd5e1; padding: 4rem 5% 2.5rem; }
+        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2.5rem; max-width: 1200px; margin: 0 auto; }
+        .footer-col h4 { color: #fff; margin-bottom: 1.2rem; font-size: 1.15rem; }
+        .footer-col p { margin-bottom: 0.8rem; display: flex; gap: 12px; align-items: flex-start; }
+        .footer-col i { color: var(--primary); margin-top: 4px; }
+        .footer-bottom { text-align: center; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 3rem; padding-top: 1.5rem; font-size: 0.9rem; }
+
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+        .anim { animation: fadeUp .3s ease; }
+
+        @media (max-width: 768px) {
+            .nav-links, .nav-phone { display: none; }
+            .card { padding: 1.6rem 1.25rem; border-radius: 20px; }
+            .wrap { margin-top: -2.5rem; }
+            .start h2 { font-size: 1.5rem; }
+            .facts { gap: 0.5rem; }
+            .fact { font-size: 0.8rem; }
+            .q-title { font-size: 1.3rem; }
+            .q-help { font-size: 0.95rem; margin-bottom: 1.1rem; }
+            .sev-scale { grid-template-columns: 1fr; }
+            .sev-scale .opt { flex-direction: row; justify-content: flex-start; padding: 0.85rem 1rem; font-size: 1rem; gap: 12px; }
+            .res-head h2 { font-size: 1.55rem; }
+            .score-row { flex-direction: column; text-align: center; gap: 0.9rem; }
+            .cta-actions .btn-pink, .cta-actions .btn-ghost { width: 100%; }
+        }
+        @media print {
+            nav, .page-header, .start, .quiz, .cta-box, .res-tools, .info, footer, .mobile-action-bar { display: none !important; }
+            .wrap { margin: 0; } .card { box-shadow: none; border: none; }
+        }
+    </style>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+    <nav id="navbar">
+        <a href="index.html" class="logo"><img src="photos/main%20logo.JPG" alt="Evidence HealthCare Clinic"></a>
+        <ul class="nav-links">
+            <li><a href="index.html#why-evidence">Why Evidence?</a></li>
+            <li><a href="index.html#specialists">Doctors</a></li>
+            <li><a href="index.html#services">Services</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="resources.html">Resources</a></li>
+        </ul>
+        <div class="nav-buttons" style="display: flex; align-items: center; gap: 1.5rem;">
+            <a href="tel:+919999108487" class="nav-phone"><i class="fas fa-phone-alt"></i> 99991 08487</a>
+            <a href="book.html" class="btn-pink" style="padding: 0.6rem 1.5rem;">Book</a>
+            <button class="mobile-menu-btn" type="button"><i class="fas fa-bars"></i></button>
+        </div>
+    </nav>
+
+    <header class="page-header">
+        <h1>Am I in Perimenopause?</h1>
+        <p>A 3-minute check of your periods and symptoms, based on the Menopause Rating Scale used by doctors worldwide.</p>
+    </header>
+
+    <main class="wrap">
+        <div class="card" id="card">
+
+            <!-- Start -->
+            <section class="start" id="start">
+                <div class="start-icon"><i class="fas fa-fire-flame-curved"></i></div>
+                <h2>Understand what your body is telling you</h2>
+                <p>Perimenopause can begin in your early 40s, sometimes earlier, often before periods stop. Hot flushes, poor sleep, anxiety, brain fog and joint pain are all common, and all treatable.</p>
+                <div class="facts">
+                    <div class="fact"><i class="fas fa-list-check"></i>14 questions</div>
+                    <div class="fact"><i class="fas fa-stopwatch"></i>About 3 min</div>
+                    <div class="fact"><i class="fas fa-lock"></i>Stays on your phone</div>
+                </div>
+                <button class="btn-pink" id="startBtn" style="padding: 1.1rem 3rem; font-size: 1.1rem;">Start the Quiz <i class="fas fa-arrow-right"></i></button>
+            </section>
+
+            <!-- Quiz -->
+            <section class="quiz" id="quiz" aria-live="polite">
+                <div class="quiz-top">
+                    <button class="back-btn" id="backBtn" type="button"><i class="fas fa-arrow-left"></i> Back</button>
+                    <span id="counter">1 of 14</span>
+                </div>
+                <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+                <div id="qBody"></div>
+            </section>
+
+            <!-- Results -->
+            <section class="results" id="results" aria-live="polite"></section>
+        </div>
+    </main>
+
+    <section class="info">
+        <h2>About perimenopause</h2>
+        <h3>What is it?</h3>
+        <p>Perimenopause is the transition before your final period, when oestrogen and progesterone levels rise and fall unpredictably. It usually starts in the 40s and lasts around 4 to 8 years. Menopause is confirmed once you have had no period for 12 months.</p>
+        <h3>How is it diagnosed?</h3>
+        <p>For women over 45 with typical symptoms, diagnosis is usually based on symptoms and period changes alone. Blood tests such as FSH are not reliable during perimenopause because hormone levels swing from day to day. They are more useful under 45, or when another cause such as thyroid disease needs ruling out.</p>
+        <h3>Does it need treatment?</h3>
+        <p>Not always. But if symptoms are affecting your sleep, work, relationships or mood, effective options exist, including hormone replacement therapy (HRT), non-hormonal medicines, vaginal oestrogen for dryness and bladder symptoms, and lifestyle changes. The right choice depends on your health history, which is why a proper consultation matters.</p>
+        <h3>About this quiz</h3>
+        <p>The symptom questions follow the Menopause Rating Scale (MRS), a validated questionnaire that scores 11 symptoms in three groups: physical, psychological and urogenital. Stage estimates follow the STRAW+10 staging criteria. Your answers are processed only in your browser and are not sent or stored anywhere.</p>
+    </section>
+
+    <footer>
+        <div class="footer-grid">
+            <div class="footer-col">
+                <h4>EVIDENCE CLINIC</h4>
+                <p>Integrating clinical expertise with scientific evidence to provide sincere, ethical healthcare.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Connect</h4>
+                <p><i class="fas fa-phone-alt"></i> +91 99991 08487</p>
+                <p><i class="fas fa-phone-alt"></i> +91 120-4261400</p>
+                <p><i class="fas fa-envelope"></i> evidencehealthcareclinic@gmail.com</p>
+            </div>
+            <div class="footer-col">
+                <h4>Location</h4>
+                <p><i class="fas fa-map-marker-alt"></i> D-108, SECTOR-108, Gate No. 1,<br>Close to CNG Station. NOIDA Expressway.<br>NOIDA. PIN: 201304</p>
+            </div>
+        </div>
+        <div class="footer-bottom">&copy; 2024 Evidence HealthCare Clinic. Professional Ethical Care.</div>
+    </footer>
+
+    <script>
+    (function () {
+        var SEV = ['None', 'Mild', 'Moderate', 'Severe', 'Very severe'];
+
+        // Menopause Rating Scale items (Heinemann et al.), in plain language
+        var QUESTIONS = [
+            { id: 'age', type: 'single', section: 'About you', title: 'How old are you?',
+              options: [['u40', 'Under 40'], ['40', '40 to 44'], ['45', '45 to 49'], ['50', '50 to 54'], ['55', '55 or older']] },
+            { id: 'cycle', type: 'single', section: 'About you', title: 'Which best describes your periods over the last year?',
+              options: [
+                ['regular', 'Regular, much the same as usual'],
+                ['changed', 'Less predictable', 'Cycle length now varies by a week or more, or periods are heavier or lighter'],
+                ['gap', 'I have gone 2 months or more without a period', 'At least once, but I have had a period in the last 12 months'],
+                ['stopped', 'No period for 12 months or more'],
+                ['unknown', 'I can\'t tell', 'For example after a hysterectomy, or on the pill or a hormonal coil']
+              ] },
+            { id: 'm1', type: 'mrs', group: 'som', section: 'Physical symptoms', title: 'Hot flushes or night sweats', help: 'Sudden waves of heat, flushing or sweating, day or night.' },
+            { id: 'm2', type: 'mrs', group: 'som', section: 'Physical symptoms', title: 'Heart discomfort', help: 'Being unusually aware of your heartbeat, racing, skipping beats or tightness.' },
+            { id: 'm3', type: 'mrs', group: 'som', section: 'Physical symptoms', title: 'Sleep problems', help: 'Trouble falling asleep, waking in the night or waking too early.' },
+            { id: 'm11', type: 'mrs', group: 'som', section: 'Physical symptoms', title: 'Joint and muscle aches', help: 'Pain or stiffness in joints, or muscle aches.' },
+            { id: 'm4', type: 'mrs', group: 'psy', section: 'Mood and mind', title: 'Low mood', help: 'Feeling down, sad, close to tears, low drive or mood swings.' },
+            { id: 'm5', type: 'mrs', group: 'psy', section: 'Mood and mind', title: 'Irritability', help: 'Feeling tense, nervous or snapping more easily.' },
+            { id: 'm6', type: 'mrs', group: 'psy', section: 'Mood and mind', title: 'Anxiety', help: 'Inner restlessness or feeling panicky.' },
+            { id: 'm7', type: 'mrs', group: 'psy', section: 'Mood and mind', title: 'Exhaustion and brain fog', help: 'Tiredness, poorer memory or concentration, forgetfulness.' },
+            { id: 'm8', type: 'mrs', group: 'uro', section: 'Intimate health', title: 'Sexual problems', help: 'Change in desire, activity or satisfaction.' },
+            { id: 'm9', type: 'mrs', group: 'uro', section: 'Intimate health', title: 'Bladder problems', help: 'Needing to pass urine more often, urgency or leaking.' },
+            { id: 'm10', type: 'mrs', group: 'uro', section: 'Intimate health', title: 'Vaginal dryness', help: 'Dryness, burning or discomfort during sex.' },
+            { id: 'flags', type: 'multi', section: 'Important', title: 'Have you had any of these?', help: 'Tick all that apply.',
+              options: [
+                ['pmb', 'Any bleeding after 12 months without a period'],
+                ['heavy', 'Very heavy bleeding', 'Soaking a pad or tampon every 1 to 2 hours, or large clots'],
+                ['between', 'Bleeding between periods or after sex'],
+                ['none', 'None of these']
+              ] }
+        ];
+
+        var answers = {};
+        var idx = 0;
+        var $ = function (id) { return document.getElementById(id); };
+
+        function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+        function scrollToCard() {
+            var offset = window.innerWidth <= 768 ? 70 : 100;
+            var top = $('card').getBoundingClientRect().top + window.scrollY - offset;
+            if (Math.abs(window.scrollY - top) > 20) window.scrollTo({ top: top, behavior: 'smooth' });
+        }
+
+        function render() {
+            var q = QUESTIONS[idx];
+            $('counter').textContent = (idx + 1) + ' of ' + QUESTIONS.length;
+            $('progressBar').style.width = (idx / QUESTIONS.length * 100) + '%';
+            $('backBtn').hidden = idx === 0;
+            var html = '<div class="anim"><div class="q-section">' + esc(q.section) + '</div>' +
+                '<h2 class="q-title">' + (q.type === 'mrs' ? 'How much are you bothered by: ' : '') + esc(q.title) + '</h2>' +
+                (q.help ? '<p class="q-help">' + esc(q.help) + '</p>' : '<div style="height:1rem"></div>');
+            if (q.type === 'mrs') {
+                html += '<div class="options sev-scale" role="radiogroup">';
+                SEV.forEach(function (label, v) {
+                    var bars = '';
+                    for (var b = 0; b < 4; b++) bars += '<span class="' + (b < v ? 'on' : '') + '" style="height:' + (5 + b * 4) + 'px"></span>';
+                    html += '<button type="button" role="radio" class="opt' + (answers[q.id] === v ? ' selected' : '') + '" data-v="' + v + '" aria-checked="' + (answers[q.id] === v) + '">' +
+                        '<span class="bars">' + bars + '</span>' + label + '</button>';
+                });
+                html += '</div>';
+            } else {
+                var multi = q.type === 'multi';
+                var cur = answers[q.id] || (multi ? [] : null);
+                html += '<div class="options" role="' + (multi ? 'group' : 'radiogroup') + '">';
+                q.options.forEach(function (o) {
+                    var sel = multi ? cur.indexOf(o[0]) > -1 : cur === o[0];
+                    html += '<button type="button" role="' + (multi ? 'checkbox' : 'radio') + '" aria-checked="' + sel + '" class="opt' + (multi ? ' multi' : '') + (sel ? ' selected' : '') + '" data-v="' + o[0] + '">' +
+                        '<span class="dot">' + (sel ? '<i class="fas fa-check"></i>' : '') + '</span><span>' + esc(o[1]) + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '') + '</span></button>';
+                });
+                html += '</div>';
+                if (multi) html += '<button type="button" class="btn-pink continue" id="continueBtn"' + (cur.length ? '' : ' disabled') + '>See my results <i class="fas fa-arrow-right"></i></button>';
+            }
+            html += '</div>';
+            $('qBody').innerHTML = html;
+
+            $('qBody').querySelectorAll('.opt').forEach(function (btn) {
+                btn.addEventListener('click', function () { choose(q, btn.getAttribute('data-v')); });
+            });
+            var cont = $('continueBtn');
+            if (cont) cont.addEventListener('click', next);
+        }
+
+        function choose(q, v) {
+            if (q.type === 'multi') {
+                var cur = (answers[q.id] || []).slice();
+                if (v === 'none') cur = cur.indexOf('none') > -1 ? [] : ['none'];
+                else {
+                    cur = cur.filter(function (x) { return x !== 'none'; });
+                    var i = cur.indexOf(v);
+                    if (i > -1) cur.splice(i, 1); else cur.push(v);
+                }
+                answers[q.id] = cur;
+                render();
+                return;
+            }
+            answers[q.id] = q.type === 'mrs' ? Number(v) : v;
+            // brief visual confirmation before moving on
+            $('qBody').querySelectorAll('.opt').forEach(function (b) { b.classList.toggle('selected', b.getAttribute('data-v') === String(v)); });
+            setTimeout(next, 180);
+        }
+
+        function next() {
+            if (idx < QUESTIONS.length - 1) { idx++; render(); scrollToCard(); }
+            else showResults();
+        }
+
+        function band(score, cuts) { // cuts = upper bounds for none, mild, moderate
+            if (score <= cuts[0]) return 0;
+            if (score <= cuts[1]) return 1;
+            if (score <= cuts[2]) return 2;
+            return 3;
+        }
+        var BAND_LABEL = ['Little or none', 'Mild', 'Moderate', 'Severe'];
+        var BAND_COLOR = ['#059669', '#0284c7', '#d97706', '#db2777'];
+
+        function stageFor(age, cycle, total) {
+            var under40 = age === 'u40', under45 = under40 || age === '40';
+            if (cycle === 'stopped') {
+                if (under40) return { title: 'Your periods stopped before 40', text: 'This needs a proper check. It can be a sign of premature ovarian insufficiency, which affects bone and heart health and is very treatable.', flag: true };
+                if (under45) return { title: 'Possible early menopause', text: 'Periods stopping between 40 and 45 is called early menopause. It is worth confirming with a doctor, as hormone treatment is usually recommended until the natural age of menopause.', flag: true };
+                return { title: 'You are likely postmenopausal', text: 'Twelve months without a period means menopause has happened. Symptoms can continue for several years after, and they can still be treated.' };
+            }
+            if (cycle === 'gap') {
+                if (under40) return { title: 'Missed periods before 40 need a check', text: 'Gaps of 2 months or more have several possible causes, including thyroid problems, PCOS and early ovarian changes. A simple assessment can find the cause.', flag: true };
+                return { title: 'You may be in late perimenopause', text: 'Going 60 days or more without a period is a typical sign of the later stage of perimenopause, usually within a few years of the final period.' };
+            }
+            if (cycle === 'changed') {
+                if (under40) return { title: 'Your cycle is changing', text: 'Under 40, irregular periods are more often due to thyroid problems, PCOS, stress or weight change than perimenopause. It is worth getting checked.' };
+                return { title: 'You may be in early perimenopause', text: 'Cycle length varying by 7 days or more is the earliest period-related sign of perimenopause.' };
+            }
+            if (cycle === 'unknown') return { title: 'Your stage is harder to tell from periods', text: 'With no natural periods to go by, your age and symptoms are the main guide. A doctor can help work out where you are and whether treatment would help.' };
+            // regular
+            if (!under40 && total >= 5) return { title: 'Symptoms can start before periods change', text: 'Your periods are still regular, but many women notice hot flushes, sleep and mood changes in the very early phase of perimenopause.' };
+            return { title: 'No clear signs of perimenopause yet', text: 'Your periods are regular and your symptom score is low. Keep an eye on changes to your cycle and symptoms over the coming years.' };
+        }
+
+        function showResults() {
+            $('progressBar').style.width = '100%';
+            var som = 0, psy = 0, uro = 0, sub = {};
+            QUESTIONS.forEach(function (q) {
+                if (q.type !== 'mrs') return;
+                var v = answers[q.id] || 0;
+                if (q.group === 'som') som += v; else if (q.group === 'psy') psy += v; else uro += v;
+                sub[q.id] = v;
+            });
+            var total = som + psy + uro;
+            var tBand = band(total, [4, 8, 16]);
+            var sBand = band(som, [2, 4, 8]), pBand = band(psy, [1, 3, 6]), uBand = band(uro, [0, 1, 3]);
+            var stage = stageFor(answers.age, answers.cycle, total);
+            var flags = (answers.flags || []).filter(function (f) { return f !== 'none'; });
+
+            var h = '<div class="anim">';
+            if (flags.length) {
+                var flagText = { pmb: 'bleeding after menopause', heavy: 'very heavy bleeding', between: 'bleeding between periods or after sex' };
+                h += '<div class="alert red"><i class="fas fa-triangle-exclamation"></i><div><strong>Please book a check-up soon</strong>You mentioned ' +
+                    flags.map(function (f) { return flagText[f]; }).join(' and ') +
+                    '. This is often harmless, but it always needs to be examined by a gynaecologist, whatever your quiz score.</div></div>';
+            }
+            if (stage.flag) h += '<div class="alert amber"><i class="fas fa-circle-info"></i><div><strong>Worth a consultation</strong>Periods stopping or becoming very infrequent before 45 should be assessed by a doctor.</div></div>';
+
+            h += '<div class="res-head"><div class="res-kicker">Your results</div><h2>' + esc(stage.title) + '</h2><p>' + esc(stage.text) + '</p></div>';
+
+            var pct = Math.round(total / 44 * 100);
+            var bandText = [
+                'Your symptoms are having little impact right now.',
+                'Your symptoms are mild. Simple changes may be enough, but treatment is available if they bother you.',
+                'Your symptoms are moderate and likely affecting daily life. Treatment usually helps a lot at this level.',
+                'Your symptoms are severe. You do not have to put up with this: effective treatment is available.'
+            ][tBand];
+            h += '<div class="score-row"><div class="score-ring" style="--pct:' + pct + ';--ring:' + BAND_COLOR[tBand] + '"><b>' + total + '</b><span>of 44</span></div>' +
+                '<div class="score-text"><h3 style="color:' + BAND_COLOR[tBand] + '">' + BAND_LABEL[tBand] + ' symptoms overall</h3><p>' + bandText + '</p></div></div>';
+
+            h += '<div class="sub">';
+            [['Physical', som, 16, sBand, 'Hot flushes, heart, sleep, joints'], ['Mood and mind', psy, 16, pBand, 'Mood, irritability, anxiety, brain fog'], ['Intimate health', uro, 12, uBand, 'Sexual, bladder, vaginal dryness']].forEach(function (s) {
+                h += '<div class="sub-item"><div class="sub-label"><span>' + s[0] + ' <span style="font-weight:500;color:#64748b;font-size:0.82rem">(' + s[4] + ')</span></span><em style="color:' + BAND_COLOR[s[3]] + '">' + BAND_LABEL[s[3]] + '</em></div>' +
+                    '<div class="sub-track"><div class="sub-fill" style="width:' + Math.max(3, s[1] / s[2] * 100) + '%;background:' + BAND_COLOR[s[3]] + '"></div></div></div>';
+            });
+            h += '</div>';
+
+            var tips = [];
+            if (sBand >= 2 || (sub.m1 || 0) >= 2) tips.push(['fa-temperature-arrow-down', '<strong>Hot flushes and sleep:</strong> HRT is the most effective treatment for flushes and night sweats, and for most healthy women under 60 the benefits outweigh the risks. Non-hormonal medicines are an option if HRT is not suitable.']);
+            if (pBand >= 2) tips.push(['fa-brain', '<strong>Mood and brain fog:</strong> Hormone changes can cause anxiety, low mood and poor concentration. HRT, CBT and good sleep can all help. If you feel persistently low or hopeless, please speak to a doctor soon.']);
+            if (uBand >= 2) tips.push(['fa-droplet', '<strong>Dryness and bladder symptoms:</strong> These tend to get worse over time without treatment. Low-dose vaginal oestrogen is very safe and effective, and vaginal moisturisers help too. LASER therapy may be an option for some women.']);
+            if ((sub.m11 || 0) >= 2) tips.push(['fa-person-walking', '<strong>Joints and bones:</strong> Falling oestrogen speeds up bone loss. Strength training, enough calcium and vitamin D, and a bone health check are worth discussing.']);
+            tips.push(['fa-heart-pulse', '<strong>Long-term health:</strong> Perimenopause is a good time to check blood pressure, cholesterol, blood sugar, thyroid and bone health, and to make sure cervical and breast screening are up to date.']);
+            if (answers.age === 'u40' || answers.age === '40') tips.push(['fa-vial', '<strong>Tests:</strong> Under 45, a doctor may check FSH and thyroid levels to rule out other causes. Over 45, diagnosis is usually based on symptoms alone.']);
+
+            h += '<div class="advice"><h3>What can help</h3><ul>' + tips.map(function (t) { return '<li><i class="fas ' + t[0] + '"></i><span>' + t[1] + '</span></li>'; }).join('') + '</ul></div>';
+
+            h += '<div class="cta-box"><h3>Talk it through with Dr. Sanchita</h3><p>Bring these results to an unhurried consultation and leave with a clear, evidence-based plan.</p>' +
+                '<div class="cta-actions"><a href="book.html" class="btn-pink"><i class="fas fa-calendar-check"></i> Book a Consultation</a>' +
+                '<a href="tel:+919999108487" class="btn-ghost"><i class="fas fa-phone-alt"></i> Call 99991 08487</a></div></div>';
+
+            h += '<div class="res-tools"><button type="button" class="btn-ghost" id="shareBtn"><i class="fab fa-whatsapp"></i> Save to WhatsApp</button>' +
+                '<button type="button" class="btn-ghost" id="printBtn"><i class="fas fa-print"></i> Print</button>' +
+                '<button type="button" class="btn-ghost" id="retakeBtn"><i class="fas fa-rotate-left"></i> Retake</button></div>';
+
+            h += '<p class="disclaimer">This quiz is a guide, not a diagnosis. It cannot replace an examination by a doctor. If you are worried about any symptom, please seek medical advice.</p></div>';
+
+            $('quiz').style.display = 'none';
+            var res = $('results');
+            res.innerHTML = h;
+            res.style.display = 'block';
+            scrollToCard();
+
+            var summary = 'My perimenopause quiz results (Evidence HealthCare Clinic)\n' +
+                stage.title + '\nOverall symptom score: ' + total + '/44 (' + BAND_LABEL[tBand] + ')\n' +
+                'Physical: ' + som + '/16, Mood: ' + psy + '/16, Intimate: ' + uro + '/12' +
+                (flags.length ? '\nBleeding concerns reported' : '');
+            $('shareBtn').addEventListener('click', function () {
+                if (navigator.share) navigator.share({ text: summary }).catch(function () {});
+                else window.open('https://wa.me/?text=' + encodeURIComponent(summary), '_blank', 'noopener');
+            });
+            $('printBtn').addEventListener('click', function () { window.print(); });
+            $('retakeBtn').addEventListener('click', function () {
+                answers = {}; idx = 0; res.style.display = 'none'; $('quiz').style.display = 'block'; render(); scrollToCard();
+            });
+        }
+
+        $('startBtn').addEventListener('click', function () {
+            $('start').style.display = 'none';
+            $('quiz').style.display = 'block';
+            render();
+            scrollToCard();
+        });
+        $('backBtn').addEventListener('click', function () {
+            if (idx > 0) { idx--; render(); }
+        });
+    })();
+    </script>
+    <script src="assets/site.js" defer></script>
+</body>
+</html>
