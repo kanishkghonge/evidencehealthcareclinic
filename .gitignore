@@ -1,0 +1,15 @@
+# ---- PATIENT DATA: NEVER COMMIT ----
+# Extraction from the old app (real medical records, passcode, tokens)
+/claude/
+._*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.xlsx
+# Generated patient import files for the clinic app
+/clinic-data/
+*.evhc.json
+*.evhc.json.gz
+*_full_export*.json
+__pycache__/

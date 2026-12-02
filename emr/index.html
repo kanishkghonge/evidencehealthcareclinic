@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a84d6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clinic EMR">
+<title>Clinic EMR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><div class="boot">Loading…</div></div>
+<div id="modal-root"></div>
+<div id="print-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="boot-fail" hidden>
+  <div class="card" style="max-width:420px;margin:15vh auto;text-align:center;padding:24px">
+    <h2>The app didn't load properly</h2>
+    <p class="muted">Your patient data is safe. Repair only refreshes the app files.</p>
+    <button class="btn primary block" onclick="__repairApp()">Repair app</button>
+    <button class="btn block" onclick="location.reload()">Try again</button>
+  </div>
+</div>
+<script>
+  window.addEventListener('error', function (e) { if (!window.__emrStarted) document.getElementById('boot-fail').hidden = false; });
+  setTimeout(function () { if (!window.__emrStarted) document.getElementById('boot-fail').hidden = false; }, 15000);
+  window.__repairApp = async function () {
+    try {
+      if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    } catch (e) {}
+    location.replace(location.pathname + '?repair=' + Date.now());
+  };
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
