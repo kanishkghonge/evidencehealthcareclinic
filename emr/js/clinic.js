@@ -319,7 +319,7 @@ function drawRxCards(ctx) {
     if (b.dataset.a === 'edit') go(`#/consult/${encodeURIComponent(p.id)}/${encodeURIComponent(v.id)}`);
     if (b.dataset.a === 'repeat') followUpModal(p, v);
     if (b.dataset.a === 'tmpl') { const n = await promptBox('Template name', (v.diagnosis?.[0]?.n || v.complaints?.[0]?.n || 'My template')); if (n) { S.templates.push({ id: uid('tpl'), n, complaints: v.complaints, findings: v.findings, diagnosis: v.diagnosis, meds: v.meds, tests: v.tests, advice: v.advice, procedures: v.procedures }); await saveTemplates(); toast('Template saved'); } }
-    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? This cannot be undone.`, 'Delete', true)) { await DB.del('visits', v.id); for (const r of ctx.vitals) if (r.visitId === v.id) await DB.del('vitals', r.id); for (const r of ctx.labs) if (r.visitId === v.id) await DB.del('labs', r.id); await DB.kvDel('draft:' + v.id); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
+    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? Lab results entered with it stay in the patient's file.`, 'Delete', true)) { await DB.del('visits', v.id); /* read fresh: the chart may have been drawn before results were added */ for (const r of await DB.byIndex('vitals', 'patientId', p.id)) if (r.visitId === v.id) await DB.del('vitals', r.id); for (const r of await DB.byIndex('labs', 'patientId', p.id)) if (r.visitId === v.id) await DB.put('labs', { ...r, visitId: '' }); await DB.kvDel('draft:' + v.id); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
   };
 }
 export function vitalsOn(vitals, d, v) { const o = {}; for (const r of vitals) if (r.date === d) o[r.k] = r.v; return { ...o, ...(v?.vitals || {}) }; }
@@ -368,7 +368,7 @@ function vaccinationModal(p, vacs, onSaved) {
   const rows = vacs.slice().sort((a, b) => (a.given || a.due || '9').localeCompare(b.given || b.due || '9')).map((v) => ({ ...v }));
   const removed = [];
   const brandsOf = (r) => (list.find((x) => x.id === r.vaccineId || x.n === r.n)?.brands || []);
-  const rowHtml = (r, i) => `<tr data-i="${i}"><td><b>${esc(r.n)}</b><div class="tiny muted">${esc(list.find((x) => x.id === r.vaccineId)?.group || '')}</div></td><td><input type="date" data-c="due" value="${esc(r.due || '')}"></td><td><div class="row"><input type="date" data-c="given" value="${esc(r.given || '')}" max="${ymd()}"><button class="btn sm ghost" data-today title="Given today">Today</button></div></td><td><input data-c="brand" list="vb${i}" value="${esc(r.brand || '')}" style="min-width:110px"><datalist id="vb${i}">${brandsOf(r).map((b) => `<option>${esc(b)}</option>`).join('')}</datalist></td><td><input data-c="note" value="${esc(r.note || '')}"></td><td><button class="icon-btn" data-rmv title="Remove this dose">🗑</button></td></tr>`;
+  const rowHtml = (r, i) => `<tr data-i="${i}"><td><b>${esc(r.n)}</b><div class="tiny muted">${esc(list.find((x) => x.id === r.vaccineId)?.group || '')}</div></td><td><input type="date" data-c="due" data-no-focus value="${esc(r.due || '')}"></td><td><div class="row"><input type="date" data-c="given" value="${esc(r.given || '')}" max="${ymd()}"><button class="btn sm ghost" data-today title="Given today">Today</button></div></td><td><input data-c="brand" list="vb${i}" value="${esc(r.brand || '')}" style="min-width:110px"><datalist id="vb${i}">${brandsOf(r).map((b) => `<option>${esc(b)}</option>`).join('')}</datalist></td><td><input data-c="note" value="${esc(r.note || '')}"></td><td><button class="icon-btn" data-rmv title="Remove this dose">🗑</button></td></tr>`;
   modal({
     title: 'Vaccination', size: 'wide',
     body: `<div class="row wrap" style="margin-bottom:10px"><select id="vx-pick" style="width:auto"><option value="">Add a dose…</option>${list.map((x, i) => `<option value="${i}">${esc(x.n)}${x.group ? ` (${esc(x.group)})` : ''}</option>`).join('')}</select><span class="muted small">Each dose is its own row. Edit the vaccine list in Settings → Vaccines.</span></div>
@@ -388,10 +388,14 @@ function vaccinationModal(p, vacs, onSaved) {
       $('[data-save]', el).onclick = async () => {
         if (busy) return; busy = true;
         sync();
+        const late = rows.find((r) => r.given && r.given > ymd());
+        if (late) { busy = false; return toast(`${late.n}: the date given is in the future`); }
+        const before = Object.fromEntries(vacs.map((v) => [v.id, v]));
+        const same = (r) => { const o = before[r.id]; return o && ['due', 'given', 'brand', 'note'].every((k) => (o[k] || '') === (r[k] || '')); };
         for (const id of removed) await DB.del('vaccinations', id);
         for (const r of rows) {
-          if (r.given && r.given > ymd()) { busy = false; return toast(`${r.n}: the date given is in the future`); }
           if (!r.due && !r.given && !r.brand && !r.note) { if (r.id) await DB.del('vaccinations', r.id); continue; }
+          if (r.id && same(r)) continue; // unchanged doses keep their version
           await DB.put('vaccinations', { ...r, id: r.id || uid('vac'), patientId: p.id });
         }
         close(); toast('Vaccinations saved'); onSaved?.();
@@ -445,7 +449,7 @@ export function billModal(p, visit, onSaved) {
     title: 'Bill / Payment', size: 'wide',
     body: `<div class="chips">${st.billItems.map((b, i) => `<button class="chip sm" data-i="${i}">${esc(b.n || 'Item')}${b.p ? ` · ${money(b.p)}` : ''}</button>`).join('')}<button class="chip sm" data-custom>+ Other item</button></div>
       <div class="tscroll"><table class="t"><thead><tr><th>Item</th><th style="width:80px">Qty</th><th style="width:120px">Rate ₹</th><th style="width:100px">Amount</th><th></th></tr></thead><tbody id="b-rows"></tbody></table></div>
-      <div class="grid4" style="margin-top:12px"><div class="field"><label>Discount ₹</label><input id="b-disc" type="number" min="0" inputmode="numeric" value="0"></div><div class="field"><label>Total</label><input id="b-total" readonly></div><div class="field"><label>Paid now ₹</label><input id="b-paid" type="number" min="0" inputmode="numeric"></div><div class="field"><label>Mode</label><select id="b-mode">${(st.payModes.length ? st.payModes : ['Cash']).map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>
+      <div class="grid4" style="margin-top:12px"><div class="field"><label>Discount ₹</label><input id="b-disc" type="number" min="0" inputmode="numeric" value="0" data-no-focus></div><div class="field"><label>Total</label><input id="b-total" readonly></div><div class="field"><label>Paid now ₹</label><input id="b-paid" type="number" min="0" inputmode="numeric"></div><div class="field"><label>Mode</label><select id="b-mode">${(st.payModes.length ? st.payModes : ['Cash']).map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>
       <p class="small" id="b-warn" style="color:var(--red)"></p>
       <div class="field"><label>Note</label><input id="b-note"></div>`,
     foot: `<button class="btn ghost" data-saveonly>Save</button><button class="btn primary" data-save>Save &amp; print receipt</button>`,
@@ -512,7 +516,7 @@ export function paymentModal(b, onSaved) {
     } });
 }
 export async function cancelBill(b, onSaved) {
-  const why = await promptBox(`Cancel bill ${b.no}? It stays on record, marked cancelled. Reason:`, '', 'e.g. entered twice');
+  const why = await promptBox(`Cancel bill ${esc(b.no)}? It stays on record, marked cancelled. Reason:`, '', 'e.g. entered twice');
   if (why === null) return;
   await DB.put('bills', { ...b, status: 'cancelled', cancelledOn: nowLocal(), cancelReason: why });
   toast(`Bill ${b.no} cancelled`); onSaved?.();

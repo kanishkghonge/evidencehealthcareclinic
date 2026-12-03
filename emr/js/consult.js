@@ -464,7 +464,7 @@ function drawPreview() {
     if (!e.target.value) return;
     V.date = e.target.value.slice(0, 16);
     // a preset follow-up ("2w") moves with the visit date
-    if (V.followUp?.days && V.followUp.date) { V.followUp.date = addDays(V.date.slice(0, 10), V.followUp.days); $('#fu-date').value = V.followUp.date; }
+    if (V.followUp?.days && V.followUp.date && $('[data-fd].on')) { V.followUp.date = addDays(V.date.slice(0, 10), V.followUp.days); $('#fu-date').value = V.followUp.date; }
     $('#fu-date').min = V.date.slice(0, 10);
     changed(); paint();
   };
@@ -491,7 +491,8 @@ function snapshot() {
   const cur = pregInfo(P);
   const preg = cur && d >= cur.lmp ? cur : null;
   const g = P.obstetric?.gpale;
-  const lmp = P.menstrual?.lmp && d >= P.menstrual.lmp ? P.menstrual.lmp : '';
+  // during a pregnancy only the pregnancy's own LMP is kept (none if it was dated by USG), so it matches the EDD
+  const lmp = preg ? '' : P.menstrual?.lmp && d >= P.menstrual.lmp ? P.menstrual.lmp : '';
   V.gynae = { ...(g ? { gpale: g } : {}), ...(lmp ? { lmp } : {}), ...(preg ? { pregnant: 1, ...(preg.lmpKnown ? { lmp: preg.lmp } : {}), edd: preg.edd, ga: gaOn(preg.lmp, d), ...(preg.eddUsg ? { eddUsg: preg.eddUsg } : {}) } : {}) };
   if (!Object.keys(V.gynae).length) delete V.gynae;
   return V;
@@ -513,7 +514,7 @@ async function doSave(print) {
   const old = ctx.vitals.filter((r) => r.visitId === V.id || (r.date === d && editingId && V.src === 'import'));
   for (const r of old) await DB.del('vitals', r.id);
   const rows = Object.entries(V.vitals || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ({ id: `vt-${V.id}-${k}`.replace(/_/g, '-'), patientId: P.id, date: d, k, v: String(v), visitId: V.id }));
-  if (rows.length) await DB.putMany('vitals', rows);
+  if (rows.length) await DB.putMany('vitals', rows, null, { stamp: true });
   const v = clone(V); delete v.vitals;
   if (rows.length) v.vitals = Object.fromEntries(rows.map((r) => [r.k, r.v]));
   dirty = false; cancelDraft();

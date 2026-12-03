@@ -38,7 +38,7 @@ async function route() {
   }
   leaveGuard = null;
   const pos = typeof history.state?.pos === 'number' ? history.state.pos : shownPos + 1;
-  if (history.state?.pos !== pos) history.replaceState({ pos }, '');
+  if (history.state?.pos !== pos) history.replaceState({ pos }, '', location.href);
   shownPos = pos;
   shownHash = location.hash;
   document.title = BRAND.title;

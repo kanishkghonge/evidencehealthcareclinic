@@ -5,6 +5,16 @@
 > - `window.print()`
 >
 > The fixes that change how things work are listed in [DEVIATIONS.md](DEVIATIONS.md). The storage changes made for a future FHIR server are described in [FHIR.md](FHIR.md).
+>
+> **Review pass (same day).** A line-by-line review of the fixes and a scripted re-test of every item (about 140 checks in the browser) found and fixed eight more problems:
+> - Vitals and lab results saved in bulk had no version / update time.
+> - A follow-up date typed by hand moved when the visit date changed; only presets ("2w") should.
+> - Vaccinations: removed doses were deleted before the dates were checked, and every Save rewrote unchanged doses.
+> - #16 was changed on review: deleting a prescription now **keeps** the lab results entered with it (they're the patient's results) and only unlinks them. It also reads them fresh, so a chart drawn before the results were added doesn't miss them.
+> - During a pregnancy, the Rx printed the menstrual-history LMP. Next to a USG EDD, that date didn't match the pregnancy. It now prints only the pregnancy's own LMP, or none if the pregnancy was dated by USG.
+> - The vaccination and bill dialogs focused a field on opening, which pops up the iPad date picker / keyboard.
+> - The cancel-bill prompt didn't escape the receipt number.
+> - History stamping now passes the full address explicitly.
 
 Tested on `http://127.0.0.1:8080/emr/` (the test origin: mock data only, separate from the real import) at iPad sizes: landscape 1180×820 and portrait 820×1180. I also read every file in `js/`.
 

@@ -80,7 +80,7 @@ export function rxHtml(v, p, { vitals = {}, labs = [] } = {}) {
   const preg = !v.gynae && curPreg && (v.date || '').slice(0, 10) >= curPreg.lmp ? curPreg : null;
   const g = pg.gpale || p?.obstetric?.gpale;
   // during a pregnancy the pregnancy's LMP is printed, so it always matches the EDD beside it
-  const lmp = v.gynae ? pg.lmp : (preg?.lmpKnown && preg.lmp) || (p?.menstrual?.lmp && (v.date || '').slice(0, 10) >= p.menstrual.lmp ? p.menstrual.lmp : '');
+  const lmp = v.gynae ? pg.lmp : preg ? (preg.lmpKnown ? preg.lmp : '') : p?.menstrual?.lmp && (v.date || '').slice(0, 10) >= p.menstrual.lmp ? p.menstrual.lmp : '';
   const edd = pg.edd || preg?.edd;
   const sec = (title, inner) => (inner ? `<div class="sec"><b class="h">${title}:</b> ${inner}</div>` : '');
   const secList = (title, arr) => (arr?.length ? `<div class="sec"><b class="h">${title}:</b><ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '');

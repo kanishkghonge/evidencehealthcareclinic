@@ -36,7 +36,7 @@ export function patientForm(p = null, onSaved) {
       $$('.tabs button', el).forEach((b) => (b.onclick = () => { $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); $$('[data-p]', el).forEach((x) => (x.hidden = x.dataset.p !== b.dataset.t)); }));
       $('[data-x2]', el).onclick = close;
       // the age box follows the date of birth, so clearing the date clears the age too
-      $('#f-dob', el).oninput = () => { const d = $('#f-dob', el).value; $('#f-age', el).value = d ? ageYears(d) : ''; };
+      $('#f-dob', el).oninput = $('#f-dob', el).onchange = () => { const d = $('#f-dob', el).value; $('#f-age', el).value = d ? ageYears(d) : ''; };
       $('#f-mobile', el).oninput = debounce(() => {
         const m = $('#f-mobile', el).value.replace(/\D/g, '');
         const same = m.length >= 10 ? [...S.patients.values()].filter((x) => x.mobile?.replace(/\D/g, '').endsWith(m.slice(-10)) && x.id !== p.id) : [];
@@ -224,7 +224,7 @@ export function labEditor(p, onSaved, { date = ymd(), visitId = '' } = {}) {
         if (!rows.length) return toast('Enter at least one value');
         busy = true;
         const saved = rows.map((r) => ({ id: uid('lab'), patientId: p.id, date: d, testId: test.id || '', test: test.n, param: r.n, v: r.v, unit: r.unit, range: r.range, note, visitId }));
-        await DB.putMany('labs', saved);
+        await DB.putMany('labs', saved, null, { stamp: true });
         close(); toast('Results saved'); onSaved?.(saved);
       };
     },

@@ -56,8 +56,10 @@ export async function del(store, key) {
 }
 export async function hardDel(store, key) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key); await done(tx); }
 export async function clear(store) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).clear(); await done(tx); }
-export async function putMany(store, arr, onProgress) {
+// putMany keeps the stamps it is given (imports, restores); new records saved in bulk pass { stamp: true }
+export async function putMany(store, arr, onProgress, { stamp: doStamp = false } = {}) {
   const db = await open();
+  if (doStamp && isPatientStore(store)) arr.forEach(stamp);
   for (let i = 0; i < arr.length; i += 1000) {
     const tx = db.transaction(store, 'readwrite');
     const s = tx.objectStore(store);
