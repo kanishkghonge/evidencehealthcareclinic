@@ -42,6 +42,7 @@ The file contains 2,550 patients, 9,314 visits, 5,555 vitals, 1,594 lab results,
 | `js/panels.js` | Patient form, medical / obstetric / menstrual history, lab results entry |
 | `js/rx.js` | Prescription, certificate and receipt layout, and printing |
 | `js/settings.js`, `js/reports.js` | Settings; reports and analytics |
+| `js/fhir.js` | FHIR R4 export, and the test send of mock patients to a FHIR server (see `FHIR.md`) |
 | `data/` | Medicine, complaint, test and advice lists generated from [MC-database](https://github.com/MedCortico-pvt-ltd/MC-database), the same files as the prescription pad (TheAltPsychiatrist). |
 | `tools/make_mock_data.py` | Makes the mock test file `data/mock-import.json` |
 | `tools/build_import.py` | Builds the patient import file from the old app export. Contains no data. |

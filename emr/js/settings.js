@@ -2,7 +2,7 @@
 // vaccines, patients & messages, security, backup & data, learned terms, app.
 import * as DB from './db.js';
 import { S, saveSettings, PRINT_ITEMS, importData, downloadBackup, buildBackup, wipeAll, removeMock, counts, forgetLearned, saveTemplates, DEFAULT_VACCINES } from './state.js';
-import { $, $$, esc, toast, modal, confirmBox, promptBox, fileToDataURL, cleanSignature, shrinkImage, readMaybeGzip, gzip, ymd, fmtDL, uid, nowLocal, addDays } from './util.js';
+import { $, $$, esc, toast, modal, confirmBox, promptBox, fileToDataURL, cleanSignature, shrinkImage, readMaybeGzip, gzip, download, ymd, fmtDL, uid, nowLocal, addDays } from './util.js';
 import { topbar, setPin, go } from './main.js';
 import { rxHtml, paperStyle, PAPER } from './rx.js';
 
@@ -183,6 +183,10 @@ async function data(el) {
       <button class="btn ghost block" id="mock">🧪 Load mock data</button>
       <a class="btn ghost block" href="data/mock-import.json" download="clinicmate-mock-data.json">⬇ Download mock data file</a>
       <button class="btn ghost block" id="mock-rm">🧹 Remove mock data</button></div>
+    <div class="card"><h2>FHIR (R4)</h2><p class="muted small">For a future FHIR server (see FHIR.md). <b>Download</b> saves everything on this device as one FHIR R4 file, kept on this device like a backup. <b>Test send</b> sends only the made-up mock patients to a test server; real patients are never sent.</p>
+      <button class="btn ghost block" id="fhir-dl">⬇ Download FHIR export (.json)</button>
+      <div class="field" style="margin-top:10px"><label>Test FHIR server</label><input id="fhir-url" value="https://hapi.fhir.org/baseR4" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><div class="tiny muted" style="margin-top:3px">hapi.fhir.org is public: anyone can see what is sent there.</div></div>
+      <button class="btn ghost block" id="fhir-push">🧪 Send mock patients to the test server</button><p class="small muted" id="fhir-msg"></p></div>
     <div class="card"><h2>Remove all data</h2><p class="muted small">Deletes every patient, visit and setting from this browser. Make a backup first.</p><button class="btn danger block" id="wipe">🗑 Remove all data</button></div></div></div>`;
   bind(el);
   const prog = (msg, n, total) => { $('#imp-prog', el).hidden = false; $('#imp-msg', el).textContent = msg + (total ? ` ${n.toLocaleString('en-IN')} / ${total.toLocaleString('en-IN')}` : ''); $('#imp-prog i', el).style.width = total ? `${(100 * n) / total}%` : '100%'; };
@@ -224,6 +228,20 @@ async function data(el) {
   $('#mock', el).onclick = async () => {
     try { prog('Loading mock data…'); const obj = await (await fetch('data/mock-import.json', { cache: 'no-cache' })).json(); const n = await importData(obj, prog); toast(`Loaded ${n.patients} mock patients and ${n.visits} visits`); data(el); }
     catch (err) { $('#imp-msg', el).textContent = 'Could not load mock data: ' + err.message; }
+  };
+  $('#fhir-dl', el).onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const { exportFile } = await import('./fhir.js'); const bundle = await exportFile(); download(`clinicmate-fhir-${ymd()}.json`, new Blob([JSON.stringify(bundle)], { type: 'application/fhir+json' })); toast(`FHIR export: ${bundle.entry.length.toLocaleString('en-IN')} entries`); }
+    catch (err) { toast('Could not export: ' + err.message, 5000); } finally { b.disabled = false; }
+  };
+  $('#fhir-push', el).onclick = async (e) => {
+    const b = e.currentTarget, msg = $('#fhir-msg', el); // read before any await: currentTarget is cleared after the click
+    const url = $('#fhir-url', el).value.trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(url)) return toast('Enter the server address, e.g. https://hapi.fhir.org/baseR4');
+    if (!(await confirmBox(`Send the mock (made-up) patients to <b>${esc(url)}</b>? Real patients are not sent.`, 'Send'))) return;
+    b.disabled = true;
+    try { const { pushMockToServer } = await import('./fhir.js'); const r = await pushMockToServer(url, (m) => (msg.textContent = m)); msg.textContent = `Sent ${r.patients} mock patients in ${r.bundles} bundles (${r.entries.toLocaleString('en-IN')} entries). The server accepted all of them.`; }
+    catch (err) { msg.textContent = 'The server refused: ' + err.message.slice(0, 400); } finally { b.disabled = false; }
   };
   $('#mock-rm', el).onclick = async () => { if (await confirmBox('Remove all mock patients and their records? Real patients are not touched.', 'Remove')) { const n = await removeMock(); toast(`Removed ${n} mock records`); data(el); } };
   $('#wipe', el).onclick = () => modal({ title: 'Remove all data', size: 'narrow', body: `<p>This deletes <b>every patient and visit</b> from this browser and cannot be undone. Type <b>DELETE</b> to confirm.</p><input id="wc" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">`, foot: `<button class="btn danger" data-ok>Remove everything</button>`,

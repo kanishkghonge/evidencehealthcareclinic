@@ -5,7 +5,7 @@
 const DATA_V = 'd1';
 const APP_CACHE = 'emr-app';
 const DATA_CACHE = 'emr-data-' + DATA_V;
-const CORE = ['./', 'index.html', 'app.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'medcortico-logo.svg', 'manifest.webmanifest', 'js/main.js', 'js/db.js', 'js/util.js', 'js/state.js', 'js/rx.js', 'js/panels.js', 'js/clinic.js', 'js/consult.js', 'js/settings.js', 'js/reports.js', 'data/complaints.json', 'data/investigations.json', 'data/advice.json'];
+const CORE = ['./', 'index.html', 'app.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'medcortico-logo.svg', 'manifest.webmanifest', 'js/main.js', 'js/db.js', 'js/util.js', 'js/state.js', 'js/rx.js', 'js/panels.js', 'js/clinic.js', 'js/consult.js', 'js/settings.js', 'js/reports.js', 'js/fhir.js', 'data/complaints.json', 'data/investigations.json', 'data/advice.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
