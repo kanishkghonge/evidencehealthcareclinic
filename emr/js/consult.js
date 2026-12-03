@@ -6,7 +6,7 @@ import { $, $$, esc, ymd, nowLocal, fmtD, fmtDL, fmtDN, age, gpalHtml, gaOn, edd
 import { go, setLeaveGuard } from './main.js';
 import { rxHtml, rxText, printDoc, paperStyle, symText, doseText, durText } from './rx.js';
 import { historyEditor, obstetricEditor, menstrualEditor, labEditor } from './panels.js';
-import { ancRows, vitalsOn, billModal } from './clinic.js';
+import { ancRows, vitalsOn, billModal, addAttachment } from './clinic.js';
 
 let V, P, ctx, app, tab, sub, dirty, editingId;
 const SUB = { sym: 'symptoms', dx: 'diagnosis', med: 'meds', right: 'advice' };
@@ -25,6 +25,7 @@ export async function renderConsult(appEl, pid, vid, mode) {
     if (!v) { go(`#/clinic/${encodeURIComponent(pid)}`); return; }
     V = withLists(draft || clone(v));
     V.vitals ||= vitalsOn(ctx.vitals, v.date.slice(0, 10), v);
+    dirty = !!draft;
   } else {
     // a draft of a visit that has since been saved is not a draft any more
     const stale = draft && visits.some((x) => x.id === draft.id);
@@ -32,21 +33,38 @@ export async function renderConsult(appEl, pid, vid, mode) {
     V = withLists(!stale && draft ? draft : blankVisit());
     // a new consult left unsaved on an earlier day is for today now
     if (!stale && draft && V.date.slice(0, 10) < ymd()) V.date = nowLocal();
+    let carried = false;
     if (mode === 'carry') {
       const c = await DB.kvGet('carry:' + pid);
       const src = c && visits.find((x) => x.id === c.from);
-      if (src) {
+      // an unsaved consult must not be hidden (and later overwritten) by the follow-up
+      // closing the question without an answer keeps the draft: only "Discard" throws it away
+      const keepDraft = src && draft && !stale && (await askDraftOrCarry(draft));
+      if (src && !keepDraft) {
+        if (draft && !stale) await DB.kvDel(draftKey);
+        carried = true;
         V = blankVisit();
         for (const k of c.keep) { if (k === 'complaints') { V.complaints = clone(src.complaints || []); V.findings = clone(src.findings || []); } else V[k] = clone(src[k] || (k === 'rxNote' ? '' : [])); }
         V.carriedFrom = src.id;
       }
       await DB.kvDel('carry:' + pid);
     } else if (draft && !stale) setTimeout(() => toast('Unsaved consult restored'), 300);
+    if (carried) { dirty = true; editingId = null; saveDraft(); } // the carried items are unsaved work too
+    else dirty = !!draft && V === draft;
   }
-  dirty = !!draft && V === draft;
   tab = 'sym'; sub = { sym: 'symptoms', med: 'meds', right: 'advice' };
   setLeaveGuard(async () => !dirty || (await confirmBox('Leave this consult? It is kept as a draft and will reopen next time.', 'Leave')));
   draw();
+}
+function askDraftOrCarry(draft) {
+  return new Promise((res) => {
+    let ans = true;
+    modal({ title: 'Unsaved consult', size: 'narrow', dismiss: false,
+      body: `<p>There is an unsaved consult for <b>${esc(P.name)}</b> from ${fmtDL(draft.date)}.</p><p class="muted small">Open it to finish it, or discard it and start the follow-up.</p>`,
+      foot: `<button class="btn danger" data-dis>Discard, start follow-up</button><button class="btn primary" data-open>Open unsaved consult</button>`,
+      onMount(el, close) { $('[data-dis]', el).onclick = () => { ans = false; close(); }; $('[data-open]', el).onclick = close; },
+      onClose: () => res(ans) });
+  });
 }
 function blankVisit() {
   return { id: uid('v'), patientId: P.id, date: nowLocal(), complaints: [], findings: [], diagnosis: [], meds: [], tests: [], advice: [], procedures: [], plans: [], vitals: {}, followUp: {}, refer: [], rxNote: '', privateNote: '' };
@@ -100,8 +118,10 @@ async function exitConsult() {
 // ---------- reusable picker: selected list + suggestions + frequent chips + search ----------
 function picker(el, { kind, list, label, chip = (x) => esc(x.n), selText, onPick, onEdit, extraTop = '', freq, placeholder, chipClass = '', asList = false, asyncMore }) {
   const selHtml = () => list().map((x, i) => `<div class="sel"><div class="grow" data-edit="${i}"><div class="t1">${selText ? selText(x).t1 : esc(x.n || x)}</div>${selText && selText(x).t2 ? `<div class="t2">${selText(x).t2}</div>` : ''}</div><button class="icon-btn" data-rm="${i}" title="Remove">✕</button></div>`).join('');
-  el.innerHTML = `${extraTop}<div class="sel-list" data-sel>${selHtml()}</div>
-    <div class="search"><input data-q placeholder="${esc(placeholder || 'Search ' + label)}" autocomplete="off"></div><div class="res" data-res hidden></div>
+  // the search box sits above the picked items, so it stays put as the list grows (a tap meant for it
+  // used to land on the item just added)
+  el.innerHTML = `${extraTop}<div class="search"><input data-q placeholder="${esc(placeholder || 'Search ' + label)}" autocomplete="off"></div><div class="res" data-res hidden></div>
+    <div class="sel-list" data-sel>${selHtml()}</div>
     <div data-freq></div>`;
   const qI = $('[data-q]', el), res = $('[data-res]', el), fr = $('[data-freq]', el);
   const drawFreq = () => {
@@ -168,12 +188,16 @@ function drawSymptoms() {
       placeholder: isF ? 'Search findings (P/A, P/S, P/V, breast…)' : 'Search symptoms & complaints',
       extraTop: subTabs(), freq: () => frequent(isF ? 'findings' : 'symptoms', isF ? 18 : 30),
       selText: (x) => ({ t1: `${x.g ? `<span class="tag">${esc(x.g)}</span> ` : ''}${esc(x.n)}`, t2: esc(symText(x).slice(x.n.length).replace(/^ \(|\)$/g, '')) }),
-      onPick: (x) => { const it = { id: x.id, n: x.n, ...(isF ? { f: 1 } : {}) }; list().push(it); changed(); detailEditor(it, () => { drawLeft(); drawRight(); }); },
+      onPick: (x) => {
+        const dup = list().find((y) => norm(y.n) === norm(x.n));
+        if (dup) { toast(`${x.n} is already added`); return detailEditor(dup, () => { drawLeft(); drawRight(); }); }
+        const it = { id: x.id, n: x.n, ...(isF ? { f: 1 } : {}) }; list().push(it); changed(); detailEditor(it, () => { drawLeft(); drawRight(); });
+      },
       onEdit: (i) => detailEditor(list()[i], () => { drawLeft(); drawRight(); }),
     });
     if (examChips) L.insertAdjacentHTML('beforeend', `<h4 class="muted" style="margin-top:8px">Examination</h4>${examChips}`);
     $$('[data-s]', L).forEach((b) => (b.onclick = () => { sub.sym = b.dataset.s; drawLeft(); }));
-    $$('[data-exam]', L).forEach((b) => (b.onclick = () => { const s = symptomDef('', b.dataset.exam); const it = { id: s.id, n: s.n, f: 1, g: b.dataset.g }; V.findings.push(it); changed(); detailEditor(it, drawLeft); }));
+    $$('[data-exam]', L).forEach((b) => (b.onclick = () => { const s = symptomDef('', b.dataset.exam); const dup = V.findings.find((y) => (y.id && y.id === s.id) || (norm(y.n) === norm(s.n) && (y.g || '') === b.dataset.g)); if (dup) { toast(`${s.n} is already added`); return detailEditor(dup, drawLeft); } const it = { id: s.id, n: s.n, f: 1, g: b.dataset.g }; V.findings.push(it); changed(); detailEditor(it, drawLeft); }));
   };
   const drawRight = () => {
     // suggestions from complaints (the old app's symptom -> diagnosis links)
@@ -294,7 +318,9 @@ function doseEditor(m, onDone) {
     foot: `<button class="btn danger" data-rm style="margin-right:auto">Remove</button><button class="btn primary" data-ok>Done</button>`,
     onMount(el, close) {
       const one = (attr, cb) => el.addEventListener('click', (e) => { const c = e.target.closest(`[data-${attr}]`); if (!c) return; $$(`[data-${attr}]`, el).forEach((x) => x.classList.toggle('on', x === c)); cb(c.dataset[attr]); });
-      one('q', (v) => ($('#m-q', el).value = v)); one('f', (v) => ($('#m-f', el).value = v)); one('t', () => {});
+      one('q', (v) => ($('#m-q', el).value = v)); one('f', (v) => ($('#m-f', el).value = v));
+      // timing: tap again to clear it
+      el.addEventListener('click', (e) => { const c = e.target.closest('[data-t]'); if (!c) return; const was = c.classList.contains('on'); $$('[data-t]', el).forEach((x) => x.classList.remove('on')); if (!was) c.classList.add('on'); });
       one('pat', (v) => v.split('-').forEach((x, i) => ($(`[data-sch="${i}"]`, el).value = +x ? x : '')));
       // "3" is 3 days, "3 " (with a space, shown as "3 mo") is 3 months
       one('d', (raw) => { const v = raw.trim(); const mon = ['1', '2', '3 '].includes(raw); const days = ['3', '5', '7', '10', '15'].includes(raw); $('#m-d', el).value = v; if (mon) $('#m-dt', el).value = 'Months'; else if (days) $('#m-dt', el).value = 'Days'; });
@@ -361,7 +387,7 @@ function drawTests() {
     freq: () => ranked('tests').filter((x) => x.score > 0 && (filt === 'All' || x.type === filt)).slice(0, 40), asList: true,
     selText: (x) => ({ t1: `${x.type ? `<span class="tag">${esc(x.type)}</span> ` : ''}${esc(x.n)}`, t2: x.on ? `On ${fmtDL(x.on)}` : '' }),
     onPick: (x) => { if (!V.tests.some((t) => norm(t.n) === norm(x.n))) V.tests.push({ id: x.id, n: x.n, type: x.type }); changed(); L._refresh(); },
-    onEdit: async (i) => { const d = await promptBox('Do this test on (YYYY-MM-DD, optional)', V.tests[i].on || ''); if (d !== null) { if (/^\d{4}-\d{2}-\d{2}$/.test(d)) V.tests[i].on = d; else delete V.tests[i].on; changed(); L._refresh(); } },
+    onEdit: (i) => testDate(V.tests[i], () => L._refresh()),
   });
   $$('[data-s]', L).forEach((b) => (b.onclick = () => { sub.tests = b.dataset.s; drawTests(); }));
   $$('[data-sg]', L).forEach((b) => (b.onclick = () => { const t = sugg[+b.dataset.sg]; V.tests.push({ id: t.id, n: t.n, type: t.type }); changed(); drawTests(); }));
@@ -372,6 +398,16 @@ function drawTests() {
   R.innerHTML = `<div class="tabs"><button class="on">Reports on file</button><button class="right btn sm primary" id="ts-add" style="margin:4px 0">+ Add results</button></div>
     ${recent.length ? `<table class="t"><thead><tr><th>Date</th><th>Test</th><th>Result</th></tr></thead><tbody>${recent.map((l) => `<tr><td class="nowrap">${fmtD(l.date)}</td><td>${esc(l.test)}<div class="tiny muted">${esc(l.param)}</div></td><td><b>${esc(l.v)}</b> ${esc(l.unit || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No results on file.</div>'}`;
   $('#ts-add').onclick = () => labEditor(P, async (rows) => { ctx.labs.push(...rows); drawTests(); }, { visitId: V.id });
+}
+
+// when an advised test is to be done (a date picker, not typed text)
+function testDate(t, onDone) {
+  modal({ title: esc(t.n), size: 'narrow', body: `<div class="field"><label>Do this test on <span class="muted">(optional)</span></label><input type="date" id="td" value="${esc(t.on || '')}" min="${V.date.slice(0, 10)}"></div>`,
+    foot: `<button class="btn ghost" data-clr>No date</button><button class="btn primary" data-ok>Done</button>`,
+    onMount(el, close) {
+      $('[data-clr]', el).onclick = () => { delete t.on; changed(); close(); onDone(); };
+      $('[data-ok]', el).onclick = () => { const d = $('#td', el).value; if (d) t.on = d; else delete t.on; changed(); close(); onDone(); };
+    } });
 }
 
 // ---------- Plans (diet & exercise) ----------
@@ -393,7 +429,7 @@ function drawPreview() {
     <button class="btn primary block" id="pv-bill">Create Bill / Payment</button>
     <div class="card" style="padding:12px"><div class="card-h"><h3>Follow Up</h3><div class="right"><button class="link red" id="fu-reset">Reset</button></div></div>
       <div class="chips">${[['3d', 3], ['5d', 5], ['1w', 7], ['2w', 14], ['1m', 30], ['45d', 45], ['3m', 90], ['6m', 180], ['1y', 365]].map(([l, d]) => `<button class="chip sm ${fu.days === d ? 'on' : ''}" data-fd="${d}">${l}</button>`).join('')}</div>
-      <div class="field"><label>Date</label><input type="date" id="fu-date" value="${esc(fu.date || '')}"></div>
+      <div class="field"><label>Date</label><input type="date" id="fu-date" value="${esc(fu.date || '')}" min="${esc(V.date.slice(0, 10))}"></div>
       <div class="field" style="margin:0"><label>Note</label><input id="fu-note" value="${esc(fu.note || '')}" placeholder="Add follow up note (e.g. Review with reports)"></div></div>
     <div class="card" style="padding:12px"><h3>Refer to</h3><div class="grid2"><input id="rf-n" placeholder="Doctor" value="${esc(V.refer?.[0]?.n || '')}"><input id="rf-s" placeholder="Speciality / hospital" value="${esc(V.refer?.[0]?.spec || '')}"></div><input id="rf-note" placeholder="Reason" value="${esc(V.refer?.[0]?.note || '')}" style="margin-top:8px"></div>
     <div class="card" style="padding:12px"><h3>On this prescription</h3>
@@ -416,7 +452,7 @@ function drawPreview() {
   const later = debounce(() => { if ($('#paper')) paint(); }, 200);
   const setFu = (patch, now = true) => { V.followUp = { ...V.followUp, ...patch }; Object.keys(V.followUp).forEach((k) => !V.followUp[k] && delete V.followUp[k]); changed(); now ? paint() : later(); };
   $$('[data-fd]', body).forEach((b) => (b.onclick = () => { const d = +b.dataset.fd; $$('[data-fd]', body).forEach((x) => x.classList.toggle('on', x === b)); const date = addDays(V.date.slice(0, 10), d); $('#fu-date').value = date; setFu({ days: d, date }); }));
-  $('#fu-date').onchange = (e) => { $$('[data-fd]', body).forEach((x) => x.classList.remove('on')); setFu({ date: e.target.value, days: e.target.value ? daysBetween(V.date.slice(0, 10), e.target.value) : 0 }); };
+  $('#fu-date').onchange = (e) => { if (e.target.value && e.target.value < V.date.slice(0, 10)) { toast('The follow-up is before the visit date'); e.target.value = V.followUp.date || ''; return; } $$('[data-fd]', body).forEach((x) => x.classList.remove('on')); setFu({ date: e.target.value, days: e.target.value ? daysBetween(V.date.slice(0, 10), e.target.value) : 0 }); };
   $('#fu-note').oninput = (e) => setFu({ note: e.target.value.trim() }, false);
   $('#fu-reset').onclick = () => { V.followUp = {}; changed(); drawPreview(); };
   const ref = () => { const r = { n: $('#rf-n').value.trim(), spec: $('#rf-s').value.trim(), note: $('#rf-note').value.trim() }; V.refer = r.n || r.spec || r.note ? [r] : []; changed(); later(); };
@@ -424,10 +460,26 @@ function drawPreview() {
   $('#pv-obs').onchange = (e) => { V.printObs = e.target.checked; changed(); paint(); };
   $('#pv-men').oninput = (e) => { V.menstrualNote = e.target.value; changed(); later(); };
   $('#pv-layout').onchange = async (e) => { const { saveSettings } = await import('./state.js'); await saveSettings({ medLayout: e.target.value }); paint(); };
-  $('#pv-date').onchange = (e) => { if (e.target.value) { V.date = e.target.value.slice(0, 16); changed(); paint(); } };
+  $('#pv-date').onchange = (e) => {
+    if (!e.target.value) return;
+    V.date = e.target.value.slice(0, 16);
+    // a preset follow-up ("2w") moves with the visit date
+    if (V.followUp?.days && V.followUp.date) { V.followUp.date = addDays(V.date.slice(0, 10), V.followUp.days); $('#fu-date').value = V.followUp.date; }
+    $('#fu-date').min = V.date.slice(0, 10);
+    changed(); paint();
+  };
   $('#pv-bill').onclick = () => billModal(P, V);
   // open the window first (browsers only allow it straight from the tap), then save and leave the consult like Save does
-  $('#pv-wa').onclick = async () => { const w = window.open('', '_blank'); const v = await save(false); if (v && w) w.location = waLink(P.mobile, rxText(v, P), S.settings.cc); else w?.close(); };
+  $('#pv-wa').onclick = async () => {
+    if (!P.mobile) return toast('No mobile number for this patient');
+    const p = P, w = window.open('', '_blank');
+    const v = await save(false);
+    if (!v) return w?.close();
+    const url = waLink(p.mobile, rxText(v, p), S.settings.cc);
+    if (w && !w.closed) w.location = url;
+    // the browser blocked the window (installed iPad app): offer a button, which is a fresh tap
+    else setTimeout(() => modal({ title: 'Send on WhatsApp', size: 'narrow', body: '<p>The prescription is saved.</p>', foot: `<a class="btn wa" href="${url}" target="_blank" rel="noopener" data-x2>Open WhatsApp</a>`, onMount: (el, close) => { $('[data-x2]', el).addEventListener('click', () => setTimeout(close, 300)); } }), 300);
+  };
   if (V.menstrualNote === undefined && menDefault) V.menstrualNote = menDefault;
   paint();
 }
@@ -440,13 +492,19 @@ function snapshot() {
   const preg = cur && d >= cur.lmp ? cur : null;
   const g = P.obstetric?.gpale;
   const lmp = P.menstrual?.lmp && d >= P.menstrual.lmp ? P.menstrual.lmp : '';
-  V.gynae = { ...(g ? { gpale: g } : {}), ...(lmp ? { lmp } : {}), ...(preg ? { pregnant: 1, lmp: preg.lmp, edd: preg.edd, ga: gaOn(preg.lmp, d), ...(preg.eddUsg ? { eddUsg: preg.eddUsg } : {}) } : {}) };
+  V.gynae = { ...(g ? { gpale: g } : {}), ...(lmp ? { lmp } : {}), ...(preg ? { pregnant: 1, ...(preg.lmpKnown ? { lmp: preg.lmp } : {}), edd: preg.edd, ga: gaOn(preg.lmp, d), ...(preg.eddUsg ? { eddUsg: preg.eddUsg } : {}) } : {}) };
   if (!Object.keys(V.gynae).length) delete V.gynae;
   return V;
 }
 
 // ---------- save ----------
+let saving = false;
 async function save(print) {
+  if (saving || !V) return false; // a double tap saves once
+  saving = true;
+  try { return await doSave(print); } finally { saving = false; }
+}
+async function doSave(print) {
   snapshot();
   const empty = !V.complaints.length && !V.findings.length && !V.diagnosis.length && !V.meds.length && !V.tests.length && !V.advice.length && !V.procedures.length;
   if (empty && !(await confirmBox('This prescription is empty. Save anyway?', 'Save'))) return false;
@@ -454,7 +512,7 @@ async function save(print) {
   const d = V.date.slice(0, 10);
   const old = ctx.vitals.filter((r) => r.visitId === V.id || (r.date === d && editingId && V.src === 'import'));
   for (const r of old) await DB.del('vitals', r.id);
-  const rows = Object.entries(V.vitals || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ({ id: `vt_${V.id}_${k}`, patientId: P.id, date: d, k, v: String(v), visitId: V.id }));
+  const rows = Object.entries(V.vitals || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ({ id: `vt-${V.id}-${k}`.replace(/_/g, '-'), patientId: P.id, date: d, k, v: String(v), visitId: V.id }));
   if (rows.length) await DB.putMany('vitals', rows);
   const v = clone(V); delete v.vitals;
   if (rows.length) v.vitals = Object.fromEntries(rows.map((r) => [r.k, r.v]));
@@ -544,14 +602,11 @@ function notesPanel() {
     onMount(el, close) { $('[data-ok]', el).onclick = () => { V.rxNote = $('#n-rx', el).value.trim(); V.privateNote = $('#n-pv', el).value.trim(); changed(); close(); draw(); }; } });
 }
 function attachPanel() {
-  modal({ title: 'Attachment', size: 'narrow', body: `<p class="muted">Add a photo of a report, USG or scan to this patient's file.</p><label class="btn primary block">Choose photo<input type="file" id="at-f" accept="image/*" hidden></label>`,
+  modal({ title: 'Attachment', size: 'narrow', body: `<p class="muted">Add a photo or PDF of a report, USG or scan to this patient's file.</p><label class="btn primary block">Choose photo or PDF<input type="file" id="at-f" accept="image/*,application/pdf" hidden></label>`,
     onMount(el, close) {
       $('#at-f', el).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        const url = await shrinkImage(await fileToDataURL(f), 1600, 'image/jpeg');
-        const [, mime, data] = url.match(/^data:([^;]+);base64,(.*)$/);
-        await DB.put('attachments', { id: uid('att'), patientId: P.id, visitId: V.id, date: nowLocal(), mime, data, name: f.name, kind: 'Photo' });
-        close(); toast('Photo added to the patient file');
+        if (await addAttachment(P.id, f, V.id)) close();
       };
     } });
 }

@@ -38,12 +38,23 @@ function open() {
 const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('aborted')); });
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+// Records are never erased: a deleted record keeps its id with `deleted` set (FHIR's "entered-in-error"),
+// so a future sync can tell other devices / a server about it. Normal reads skip deleted records.
+const live = (arr) => arr.filter((r) => !r?.deleted);
+const isPatientStore = (s) => PATIENT_STORES.includes(s);
+const stamp = (o) => { o.updatedAt = new Date().toISOString(); o.version = (+o.version || 0) + 1; return o; };
 export async function get(store, key) { const db = await open(); return req(db.transaction(store).objectStore(store).get(key)); }
-export async function all(store) { const db = await open(); return req(db.transaction(store).objectStore(store).getAll()); }
-export async function count(store) { const db = await open(); return req(db.transaction(store).objectStore(store).count()); }
-export async function byIndex(store, index, value) { const db = await open(); return req(db.transaction(store).objectStore(store).index(index).getAll(value)); }
-export async function put(store, obj) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(obj); await done(tx); return obj; }
-export async function del(store, key) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key); await done(tx); }
+export async function all(store, { withDeleted = false } = {}) { const db = await open(); const r = await req(db.transaction(store).objectStore(store).getAll()); return withDeleted || !isPatientStore(store) ? r : live(r); }
+export async function count(store) { return (await all(store)).length; }
+export async function byIndex(store, index, value) { const db = await open(); return live(await req(db.transaction(store).objectStore(store).index(index).getAll(value))); }
+// put() stamps clinical records with updatedAt + version (FHIR meta.lastUpdated / versionId); putMany() keeps
+// what it is given, so imports and restores carry their own stamps.
+export async function put(store, obj) { const db = await open(); if (isPatientStore(store)) stamp(obj); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(obj); await done(tx); return obj; }
+export async function del(store, key) {
+  if (isPatientStore(store)) { const r = await get(store, key); if (!r || r.deleted) return; r.deleted = new Date().toISOString(); return void (await put(store, r)); }
+  return hardDel(store, key);
+}
+export async function hardDel(store, key) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key); await done(tx); }
 export async function clear(store) { const db = await open(); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).clear(); await done(tx); }
 export async function putMany(store, arr, onProgress) {
   const db = await open();

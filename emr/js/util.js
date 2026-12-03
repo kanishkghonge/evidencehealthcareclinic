@@ -3,7 +3,8 @@ export const BRAND = { app: 'ClinicMate', by: 'MedCortico', full: "MedCortico's 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const uid = (p = 'id') => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+// FHIR ids allow only letters, digits, '-' and '.', so new ids use '-' (older ids with '_' are mapped on export).
+export const uid = (p = 'id') => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 export const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export const debounce = (fn, ms = 150) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -23,8 +24,9 @@ export const fmtDN = (s) => { const d = parseD(s); return d ? `${pad(d.getDate()
 export const fmtT = (s) => { if (!s || s.length < 16) return ''; let h = +s.slice(11, 13); const m = s.slice(14, 16); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
 export const relDay = (s) => { const n = daysBetween(s, ymd()); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n === -1 ? 'Tomorrow' : n > 1 && n < 7 ? `${n} days ago` : n < 0 ? `in ${-n} days` : ''; };
 export function age(dob, at = ymd()) {
-  if (!dob) return '';
+  if (!dob || !/^\d{4}-\d{2}-\d{2}/.test(dob)) return '';
   const a = parseD(dob), b = parseD(at);
+  if (isNaN(a) || isNaN(b) || a > b) return '';
   let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth();
   if (b.getDate() < a.getDate()) m--;
   if (m < 0) { y--; m += 12; }
@@ -35,10 +37,16 @@ export const dobFromAge = (years) => addDays(ymd(), -Math.round(years * 365.25))
 
 // ---------- obstetrics ----------
 // Naegele's rule: LMP + 9 months + 7 days (what the old app used, minus its one-day timezone slip).
-export function eddFromLmp(lmp) { if (!lmp) return ''; const d = parseD(lmp); const e = new Date(d.getFullYear(), d.getMonth() + 9, d.getDate() + 7); return ymd(e); }
+// The day is held to the end of the target month first (31 May + 9 months = 28/29 Feb, not "31 Feb" = 3 Mar).
+export function eddFromLmp(lmp) {
+  if (!lmp) return '';
+  const d = parseD(lmp);
+  const last = new Date(d.getFullYear(), d.getMonth() + 10, 0).getDate();
+  return ymd(new Date(d.getFullYear(), d.getMonth() + 9, Math.min(d.getDate(), last) + 7));
+}
 export function gaOn(lmp, on = ymd()) { if (!lmp) return ''; const d = daysBetween(lmp, on); if (d < 0 || d > 320) return ''; return `${Math.floor(d / 7)}w ${d % 7}d`; }
 export const gaWeeks = (lmp, on = ymd()) => (lmp ? daysBetween(lmp, on) / 7 : null);
-export function lmpFromEdd(edd) { if (!edd) return ''; const d = parseD(edd); return ymd(new Date(d.getFullYear(), d.getMonth() - 9, d.getDate() - 7)); }
+export function lmpFromEdd(edd) { return edd ? addDays(edd, -280) : ''; }
 // E (ectopic) only shows when there is one; values may be stored as strings, so "0" counts as none
 export function gpalStr(g = {}) { return ['G', 'P', 'A', 'L'].map((k) => `${k}${g[k] || 0}`).join(' ') + (+g.E ? ` E${g.E}` : ''); }
 export function gpalHtml(g = {}) { return ['G', 'P', 'A', 'L', 'E'].filter((k) => k !== 'E' || +g.E).map((k) => `${k}<sub>${esc(g[k] || 0)}</sub>`).join(' '); }

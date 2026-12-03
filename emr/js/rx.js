@@ -79,7 +79,8 @@ export function rxHtml(v, p, { vitals = {}, labs = [] } = {}) {
   const curPreg = pregInfo(p);
   const preg = !v.gynae && curPreg && (v.date || '').slice(0, 10) >= curPreg.lmp ? curPreg : null;
   const g = pg.gpale || p?.obstetric?.gpale;
-  const lmp = v.gynae ? pg.lmp : p?.menstrual?.lmp && (v.date || '').slice(0, 10) >= p.menstrual.lmp ? p.menstrual.lmp : preg?.lmp;
+  // during a pregnancy the pregnancy's LMP is printed, so it always matches the EDD beside it
+  const lmp = v.gynae ? pg.lmp : (preg?.lmpKnown && preg.lmp) || (p?.menstrual?.lmp && (v.date || '').slice(0, 10) >= p.menstrual.lmp ? p.menstrual.lmp : '');
   const edd = pg.edd || preg?.edd;
   const sec = (title, inner) => (inner ? `<div class="sec"><b class="h">${title}:</b> ${inner}</div>` : '');
   const secList = (title, arr) => (arr?.length ? `<div class="sec"><b class="h">${title}:</b><ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '');
@@ -144,14 +145,14 @@ export function certHtml(c, p) {
 export function receiptHtml(b, p) {
   const st = S.settings;
   return `<div class="rx-doc">${letterhead()}
-    <h2 style="text-align:center;margin:6px 0 12px">Receipt</h2>
+    <h2 style="text-align:center;margin:6px 0 12px">Receipt${b.status === 'cancelled' ? ' <span style="color:#c00">(CANCELLED)</span>' : ''}</h2>
     <div class="pbox"><div><b>Name:</b> ${esc(p?.name)}</div><div><b>Receipt no.:</b> ${esc(b.no)}</div><div><b>Date:</b> ${fmtDN(b.date)}</div>
     <div><b>Office ID:</b> ${esc(p?.officeId || '')}</div><div><b>Mobile:</b> ${esc(p?.mobile || '')}</div><div>${st.gstin ? `<b>GSTIN:</b> ${esc(st.gstin)}` : ''}</div></div>
     <table class="meds"><thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
     ${b.items.map((it, i) => `<tr><td class="c">${i + 1}</td><td>${esc(it.n)}</td><td class="c">${it.qty}</td><td>${money(it.p)}</td><td>${money(it.p * it.qty)}</td></tr>`).join('')}
     ${b.discount ? `<tr><td></td><td colspan="3">Discount</td><td>- ${money(b.discount)}</td></tr>` : ''}
     <tr><td></td><td colspan="3"><b>Total</b></td><td><b>${money(b.total)}</b></td></tr></tbody></table>
-    <div>Paid: <b>${money(b.paid)}</b> by ${esc(b.mode)}${b.total - b.paid > 0 ? ` · Balance due: <b>${money(b.total - b.paid)}</b>` : ''}</div>
+    <div>Paid: <b>${money(b.paid)}</b>${(b.payments || []).length > 1 ? ` (${b.payments.map((x) => `${money(x.amt)} ${esc(x.mode)} on ${fmtDN(x.date)}`).join('; ')})` : ` by ${esc(b.mode)}`}${b.total - b.paid > 0 ? ` · Balance due: <b>${money(b.total - b.paid)}</b>` : ''}</div>
     ${b.note ? `<div style="margin-top:6px">${esc(b.note)}</div>` : ''}${signBlock()}${footer()}</div>`;
 }
 

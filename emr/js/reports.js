@@ -110,15 +110,20 @@ async function accounting(el) {
   const bills = await DB.all('bills');
   let [from, to] = monthRange(0);
   const draw = () => {
-    const rows = bills.filter((b) => b.date >= from && b.date <= to).sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
-    const sum = (f) => rows.reduce((a, b) => a + (+f(b) || 0), 0);
-    const byMode = {}; for (const b of rows) byMode[b.mode] = (byMode[b.mode] || 0) + (+b.paid || 0);
+    // receipt numbers sort as numbers (R-9 before R-10); cancelled bills are listed but never counted
+    const rows = bills.filter((b) => b.date >= from && b.date <= to).sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no, undefined, { numeric: true }));
+    const live = rows.filter((b) => b.status !== 'cancelled');
+    const sum = (f) => live.reduce((a, b) => a + (+f(b) || 0), 0);
+    // money collected is counted on the day it was paid, so a balance paid next month shows next month
+    const pays = bills.filter((b) => b.status !== 'cancelled').flatMap((b) => b.payments || (b.paid ? [{ date: b.date, amt: b.paid, mode: b.mode }] : [])).filter((x) => x.date >= from && x.date <= to);
+    const byMode = {}; for (const x of pays) byMode[x.mode] = (byMode[x.mode] || 0) + (+x.amt || 0);
+    const collected = pays.reduce((a, x) => a + (+x.amt || 0), 0);
     el.innerHTML = `<div class="toolbar"><div class="field"><label>From</label><input type="date" id="f1" value="${from}"></div><div class="field"><label>To</label><input type="date" id="f2" value="${to}"></div><div class="seg"><button data-mm="0">This month</button><button data-mm="-1">Last month</button></div><button class="btn sm ghost right" id="csv">Export CSV</button></div>
-      <div class="grid4" style="margin-bottom:14px"><div class="stat"><div class="v">${money(sum((b) => b.total))}</div><div class="l">Billed</div></div><div class="stat"><div class="v">${money(sum((b) => b.paid))}</div><div class="l">Collected</div></div><div class="stat"><div class="v">${money(sum((b) => b.total - b.paid))}</div><div class="l">Pending</div></div><div class="stat"><div class="v small" style="font-size:1rem">${Object.entries(byMode).map(([m, v]) => `${esc(m)}: ${money(v)}`).join('<br>') || '-'}</div><div class="l">By mode</div></div></div>
-      <div class="card tscroll" style="padding:0"><table class="t"><thead><tr><th>Date</th><th>Receipt</th><th>Patient</th><th>Items</th><th>Total</th><th>Paid</th><th>Mode</th></tr></thead><tbody>${rows.map((b) => { const p = pt(b.patientId); return `<tr><td>${fmtD(b.date)}</td><td>${esc(b.no)}</td><td>${p ? ptLink(p) : ''}</td><td>${esc(b.items.map((i) => i.n).join(', '))}</td><td>${money(b.total)}</td><td>${money(b.paid)}${b.total - b.paid > 0 ? ' <span class="badge red">due</span>' : ''}</td><td>${esc(b.mode)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">No bills in this range. Billing was off in the old app, so there are none from the import.</td></tr>'}</tbody></table></div>`;
+      <div class="grid4" style="margin-bottom:14px"><div class="stat"><div class="v">${money(sum((b) => b.total))}</div><div class="l">Billed</div></div><div class="stat"><div class="v">${money(collected)}</div><div class="l">Collected</div></div><div class="stat"><div class="v">${money(sum((b) => b.total - b.paid))}</div><div class="l">Pending</div></div><div class="stat"><div class="v small" style="font-size:1rem">${Object.entries(byMode).map(([m, v]) => `${esc(m)}: ${money(v)}`).join('<br>') || '-'}</div><div class="l">By mode</div></div></div>
+      <div class="card tscroll" style="padding:0"><table class="t"><thead><tr><th>Date</th><th>Receipt</th><th>Patient</th><th>Items</th><th>Total</th><th>Paid</th><th>Mode</th></tr></thead><tbody>${rows.map((b) => { const p = pt(b.patientId); const off = b.status === 'cancelled'; return `<tr ${off ? 'style="opacity:.5;text-decoration:line-through"' : ''}><td>${fmtD(b.date)}</td><td>${esc(b.no)}${off ? ' <span class="badge gray">cancelled</span>' : ''}</td><td>${p ? ptLink(p) : ''}</td><td>${esc(b.items.map((i) => i.n).join(', '))}</td><td>${money(b.total)}</td><td>${money(b.paid)}${!off && b.total - b.paid > 0 ? ' <span class="badge red">due</span>' : ''}</td><td>${esc(b.mode)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">No bills in this range. Billing was off in the old app, so there are none from the import.</td></tr>'}</tbody></table></div>`;
     $('#f1', el).onchange = (e) => { from = e.target.value; draw(); }; $('#f2', el).onchange = (e) => { to = e.target.value; draw(); };
     $$('[data-mm]', el).forEach((b) => (b.onclick = () => { [from, to] = monthRange(+b.dataset.mm); draw(); }));
-    $('#csv', el).onclick = () => downloadCsv(`accounts-${from}-to-${to}.csv`, [['Date', 'Receipt', 'Name', 'Mobile', 'Items', 'Discount', 'Total', 'Paid', 'Mode'], ...rows.map((b) => { const p = pt(b.patientId) || {}; return [b.date, b.no, p.name, p.mobile, b.items.map((i) => `${i.n} x${i.qty}`).join('; '), b.discount, b.total, b.paid, b.mode]; })]);
+    $('#csv', el).onclick = () => downloadCsv(`accounts-${from}-to-${to}.csv`, [['Date', 'Receipt', 'Name', 'Mobile', 'Items', 'Discount', 'Total', 'Paid', 'Mode', 'Status'], ...rows.map((b) => { const p = pt(b.patientId) || {}; return [b.date, b.no, p.name, p.mobile, b.items.map((i) => `${i.n} x${i.qty}`).join('; '), b.discount, b.total, b.paid, b.mode, b.status === 'cancelled' ? `cancelled: ${b.cancelReason || ''}` : 'issued']; })]);
   };
   draw();
 }
@@ -135,7 +140,7 @@ export async function renderAnalytics(app) {
     const rows = vs.filter((v) => v.date && v.date.slice(0, 10) >= from);
     const first = {}; for (const v of vs) if (!first[v.patientId] || v.date < first[v.patientId]) first[v.patientId] = v.date;
     const newPts = rows.filter((v) => first[v.patientId] === v.date).length;
-    const rev = bills.filter((b) => b.date >= from).reduce((a, b) => a + (+b.paid || 0), 0);
+    const rev = bills.filter((b) => b.status !== 'cancelled').flatMap((b) => b.payments || (b.paid ? [{ date: b.date, amt: b.paid }] : [])).filter((x) => x.date >= from).reduce((a, x) => a + (+x.amt || 0), 0);
     const per = days && days <= 31 ? 'D' : days && days <= 120 ? 'W' : 'M';
     const series = {}; for (const v of rows) { const k = bucketKey(v.date, per); series[k] = (series[k] || 0) + 1; }
     // every day / week / month in the range, including the empty ones, so gaps show as gaps

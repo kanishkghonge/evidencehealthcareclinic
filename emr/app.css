@@ -143,7 +143,7 @@ table.t th, table.t td { text-align: left; padding: 7px 8px; border-bottom: 1px 
 table.t th { background: #f6f8fa; font-weight: 600; color: var(--ink2); position: sticky; top: 0; }
 table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f8fafc; }
 .tscroll { overflow-x: auto; }
-.anc th:first-child, .anc td:first-child { position: sticky; left: 0; background: #f6f8fa; font-weight: 600; white-space: nowrap; }
+.anc th:first-child, .anc td:first-child { position: sticky; left: 0; background: #f6f8fa; font-weight: 600; white-space: nowrap; z-index: 1; box-shadow: 3px 0 4px -2px rgba(0,0,0,.18); }
 .anc td { white-space: nowrap; text-align: center; }
 
 /* consult */
@@ -292,7 +292,8 @@ body.is-locked #app, body.is-locked #modal-root, body.is-locked #toast { visibil
   .phead > .grow { flex: 1 1 160px; min-width: 0; }
   .phead > .grow + .btn { margin-left: auto; }
   .phead .nm { font-size: 1.1rem; }
-  .clinic { grid-template-columns: 280px 1fr; }
+  .clinic { grid-template-columns: 250px 1fr; } /* portrait iPad: more room for the chart */
+  .plist-top { gap: 6px; padding-left: 8px; padding-right: 8px; } .plist-top .circle { width: 36px; height: 36px; }
   .prevwrap { grid-template-columns: 1fr; height: auto; }
   .cbody { grid-template-columns: 1fr; grid-auto-rows: max-content; align-content: start; overflow-y: auto; } .cpane { overflow: visible; min-height: auto; } .cpane + .cpane { border-left: 0; border-top: 1px solid var(--line); }
   .sgrid { grid-template-columns: 1fr; }

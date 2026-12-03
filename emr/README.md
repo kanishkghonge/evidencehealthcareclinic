@@ -46,6 +46,8 @@ The file contains 2,550 patients, 9,314 visits, 5,555 vitals, 1,594 lab results,
 | `tools/make_mock_data.py` | Makes the mock test file `data/mock-import.json` |
 | `tools/build_import.py` | Builds the patient import file from the old app export. Contains no data. |
 | `sw.js`, `manifest.webmanifest` | Offline support and install |
+| `FHIR.md` | How the data maps to FHIR R4, and the plan for a HAPI FHIR server |
+| `BUG-REPORT.md` | The 3 Dec 2026 test report and what was fixed |
 
 ## Releasing changes
 

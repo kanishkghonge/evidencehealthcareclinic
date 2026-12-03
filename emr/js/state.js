@@ -1,7 +1,7 @@
 // App state: settings, patients (kept in memory for instant search), clinical libraries,
 // learned terms, saving records, and import / backup.
 import * as DB from './db.js';
-import { norm, uid, ymd, nowLocal, addDays, daysBetween, eddFromLmp, gaOn, gzip, download, uniq } from './util.js';
+import { norm, uid, ymd, nowLocal, addDays, daysBetween, eddFromLmp, lmpFromEdd, fmtDL, gaOn, gzip, download, uniq } from './util.js';
 
 export const DEFAULT_VACCINES = [
   ['HPV 1', 'HPV', 'Cervarix,Gardasil,Gardasil 9,Cervavac'], ['HPV 2', 'HPV', 'Cervarix,Gardasil,Gardasil 9,Cervavac'], ['HPV 3', 'HPV', 'Cervarix,Gardasil,Gardasil 9,Cervavac'],
@@ -60,8 +60,16 @@ export async function load() {
   S.usage = await DB.kvGet('usage', {});
   S.lastDose = await DB.kvGet('lastDose', {});
   S.templates = (await DB.get('lib', 'templates'))?.items || [];
+  libGen++; symIndex = null;
+  pruneQueues();
   loadMc();
 }
+// one "queue:YYYY-MM-DD" key is written per clinic day; keep only the last 30 days
+async function pruneQueues() {
+  const cut = 'queue:' + addDays(ymd(), -30);
+  for (const r of await DB.all('kv')) if (r.key.startsWith('queue:') && r.key < cut) await DB.hardDel('kv', r.key);
+}
+let libGen = 0; // bumps whenever libraries are (re)loaded, so cached search lists are rebuilt
 let mcLoaded;
 export function loadMc() {
   if (mcLoaded) return mcLoaded;
@@ -88,8 +96,7 @@ export async function savePatient(p) {
     p.createdAt = nowLocal();
     if (!p.officeId) { const n = nextOfficeNum(); p.officeId = `${S.settings.officePrefix}${n}`; await saveSettings({ officeNext: n + 1 }); }
   }
-  p.updatedAt = nowLocal();
-  await DB.put('patients', p);
+  await DB.put('patients', p); // stamps updatedAt + version
   S.patients.set(p.id, p);
   return p;
 }
@@ -102,6 +109,8 @@ export function searchPatients(q, limit = 60) {
   let digits = isPhone ? q.replace(/\D/g, '') : '';
   if (digits.length > 10) digits = digits.slice(-10);
   const nq = norm(q);
+  // only punctuation typed ("." "-" "/"): nothing to match, rather than every patient
+  if (!nq && digits.length < 3) return [];
   const out = [];
   for (const p of all) {
     let s = 0;
@@ -124,15 +133,34 @@ export function pregInfo(p) {
   const o = p.obstetric || {};
   const cur = o.current || {};
   const pr = (o.pregnancies || []).filter((x) => x.Type === 'Pregnant' && !x['End Pregnancy'] && !x['Pregnancy End Date']).pop();
-  if (!pr && !cur.LMP) return null;
   if (!pr) return null;
-  const lmp = cur.LMP || pr['Pregnancy Start Date'] || pr.LMP;
-  if (!lmp) return null;
-  const edd = eddFromLmp(lmp); // worked out from the LMP every time; saved EDDs can be stale
   const eddUsg = pr['EDD by USG'] || cur['EDD by USG'] || '';
+  // a pregnancy dated by USG alone (LMP not known) is dated back from the USG EDD
+  const lmp = cur.LMP || pr['Pregnancy Start Date'] || pr.LMP || lmpFromEdd(eddUsg);
+  if (!lmp) return null;
+  const lmpKnown = !!(cur.LMP || pr['Pregnancy Start Date'] || pr.LMP);
+  const edd = lmpKnown ? eddFromLmp(lmp) : eddUsg; // worked out from the LMP every time; saved EDDs can be stale
   const ref = eddUsg || edd;
   if (daysBetween(ref, ymd()) > 30) return null; // delivered or lost to follow-up
-  return { lmp, edd, eddUsg, ga: gaOn(lmp), gaUsg: eddUsg ? gaOn(addDays(eddUsg, -280)) : '', g: pr.n };
+  return { lmp, lmpKnown, edd, eddUsg, ga: gaOn(lmp), gaUsg: eddUsg ? gaOn(addDays(eddUsg, -280)) : '', g: pr.n };
+}
+// Marked pregnant, but the dates don't give a current pregnancy (EDD long past, a mistyped year, no dates):
+// the chart says so instead of the pregnancy silently vanishing.
+export function pregProblem(p) {
+  const pr = (p?.obstetric?.pregnancies || []).filter((x) => x.Type === 'Pregnant' && !x['End Pregnancy'] && !x['Pregnancy End Date']).pop();
+  if (!pr || pregInfo(p)) return '';
+  const lmp = p.obstetric?.current?.LMP || pr['Pregnancy Start Date'] || pr.LMP;
+  if (!lmp && !pr['EDD by USG']) return 'Marked pregnant, but there is no LMP or EDD by USG.';
+  return `Marked pregnant, but the EDD (${fmtDL(pr['EDD by USG'] || eddFromLmp(lmp))}) is more than a month past. Record the outcome, or check the year of the LMP.`;
+}
+// Checks for the obstetric editor: returns a problem with an LMP / USG EDD, or ''.
+export function checkPregDates(lmp, eddUsg) {
+  const t = ymd();
+  if (lmp && lmp > t) return 'The LMP is in the future.';
+  if (lmp && daysBetween(lmp, t) > 44 * 7) return `The LMP is ${Math.floor(daysBetween(lmp, t) / 7)} weeks ago. Is the year right?`;
+  if (eddUsg && daysBetween(eddUsg, t) > 30) return 'The EDD by USG is more than a month past.';
+  if (eddUsg && daysBetween(t, eddUsg) > 300) return 'The EDD by USG is more than 10 months away.';
+  return '';
 }
 
 // ---------- visits & related ----------
@@ -190,7 +218,7 @@ export function libItems(kind) {
 }
 const cache = {};
 export function ranked(kind) {
-  const k = kind + ':' + (S.clinicLib ? 1 : 0) + ':' + Object.keys(S.usage[kind] || {}).length + ':' + (S.learned[kind] || []).length;
+  const k = kind + ':' + libGen + ':' + Object.keys(S.usage[kind] || {}).length + ':' + (S.learned[kind] || []).length;
   if (cache[kind]?.k !== k) cache[kind] = { k, list: libItems(kind).sort((a, b) => b.score - a.score) };
   return cache[kind].list;
 }
@@ -272,12 +300,12 @@ export async function importData(obj, onStep = () => {}) {
     const arr = obj[s] || [];
     counts[s] = arr.length;
     if (!arr.length) continue;
-    if (s === 'patients') {
-      // keep anything already edited on this device that is newer
-      for (const p of arr) { const old = S.patients.get(p.id); if (old && (old.updatedAt || '') > (p.updatedAt || '')) Object.assign(p, old); }
-    }
-    onStep(`Saving ${s}…`, 0, arr.length);
-    await DB.putMany(s, arr, (n) => onStep(`Saving ${s}…`, n, arr.length));
+    // keep anything already on this device that was changed more recently (an older backup must not undo newer work)
+    const have = new Map((await DB.all(s, { withDeleted: true })).map((r) => [r.id, r]));
+    const newer = (a, b) => stampOf(a) > stampOf(b);
+    const keep = arr.filter((r) => { const old = have.get(r.id); return !old || !newer(old, r); });
+    onStep(`Saving ${s}…`, 0, keep.length);
+    await DB.putMany(s, keep, (n) => onStep(`Saving ${s}…`, n, keep.length));
   }
   if (obj.library) { onStep('Saving clinical library…'); await DB.put('lib', { key: 'clinic', items: obj.library }); }
   if (obj.learned) await DB.put('lib', { key: 'learned', items: { ...S.learned, ...obj.learned } });
@@ -288,7 +316,11 @@ export async function importData(obj, onStep = () => {}) {
   // settings: backups restore everything; an import from the old app only fills blanks
   const cur = (await DB.kvGet('settings', {})) || {};
   let next;
-  if (obj.source === 'backup') next = { ...cur, ...obj.settings };
+  if (obj.source === 'backup') {
+    // the passcode and the backup reminder belong to this device, not to the backup
+    const { lockOn, lockMins, pinOff, lastBackup, ...rest } = obj.settings || {};
+    next = { ...cur, ...rest };
+  }
   else {
     next = { ...cur };
     for (const [k, v] of Object.entries(obj.settings || {})) if (k === 'officeNext' ? (cur.officeNext || 1) < v : !cur[k]) next[k] = v;
@@ -307,6 +339,8 @@ export async function importData(obj, onStep = () => {}) {
   symIndex = null; _allVisits = null;
   return counts;
 }
+// updatedAt is ISO (UTC) on newer records and local time on older ones; compare as times
+function stampOf(r) { const u = r?.updatedAt; if (!u) return 0; const t = Date.parse(u); return isNaN(t) ? 0 : t; }
 function uniqBy(arr, k) { const m = new Map(); for (const x of arr) m.set(x[k], x); return [...m.values()]; }
 function mergeCounts(a, b) { const o = structuredClone(a || {}); for (const [k, m] of Object.entries(b || {})) { o[k] ||= {}; for (const [n, c] of Object.entries(m)) o[k][n] = Math.max(o[k][n] || 0, c); } return o; }
 function mergeVaccines(list) {
@@ -316,7 +350,7 @@ function mergeVaccines(list) {
 }
 export async function buildBackup() {
   const o = { format: 'evhc-emr', version: 1, source: 'backup', builtAt: nowLocal(), settings: S.settings };
-  for (const s of DB.PATIENT_STORES) o[s] = await DB.all(s);
+  for (const s of DB.PATIENT_STORES) o[s] = await DB.all(s, { withDeleted: true }); // deletions travel too
   o.library = S.clinicLib; o.learned = S.learned; o.templates = S.templates; o.usage = S.usage; o.lastDose = S.lastDose;
   o.queue = Object.fromEntries((await DB.all('kv')).filter((x) => x.key.startsWith('queue:')).map((x) => [x.key, x.value]));
   return o;
@@ -333,10 +367,10 @@ export async function downloadBackup() {
 export async function removeMock() {
   let n = 0;
   for (const s of DB.PATIENT_STORES) {
-    for (const r of await DB.all(s)) if (String(r.id).startsWith('MOCK_') || String(r.patientId || '').startsWith('MOCK_')) { await DB.del(s, r.id); n++; }
+    for (const r of await DB.all(s, { withDeleted: true })) if (String(r.id).startsWith('MOCK_') || String(r.patientId || '').startsWith('MOCK_')) { await DB.hardDel(s, r.id); n++; }
   }
-  if (S.clinicLib?.__mock) await DB.del('lib', 'clinic');
-  for (const r of await DB.all('kv')) if (r.key.startsWith('draft:MOCK_') || r.key.startsWith('carry:MOCK_')) await DB.del('kv', r.key);
+  if (S.clinicLib?.__mock) await DB.hardDel('lib', 'clinic');
+  for (const r of await DB.all('kv')) if (r.key.startsWith('draft:MOCK_') || r.key.startsWith('carry:MOCK_')) await DB.hardDel('kv', r.key);
   _allVisits = null; symIndex = null;
   await load();
   return n;

@@ -1,6 +1,6 @@
 // Clinic workspace: patient list + queue on the left, the patient chart on the right.
 import * as DB from './db.js';
-import { S, searchPatients, visitsOf, saveVisit, pregInfo, saveSettings, saveTemplates, allVisits } from './state.js';
+import { S, searchPatients, visitsOf, saveVisit, pregInfo, pregProblem, saveSettings, saveTemplates, allVisits, invalidateVisits } from './state.js';
 import { $, $$, esc, ymd, nowLocal, fmtD, fmtDN, fmtDL, fmtT, relDay, age, initials, avColor, gpalHtml, gaOn, daysBetween, addDays, toast, modal, confirmBox, promptBox, debounce, uid, money, waLink, fileToDataURL, shrinkImage } from './util.js';
 import { go } from './main.js';
 import { symText, dxText, doseText, durText, rxHtml, rxText, printDoc, obstetricLines, certHtml, receiptHtml, vitalsText, paperStyle } from './rx.js';
@@ -14,7 +14,7 @@ export async function renderClinic(app, pid) {
   app.innerHTML = `<div class="clinic ${state.collapsed ? 'collapsed' : ''} ${pid ? 'has-pt' : ''}">
     <aside class="plist">
       <div class="plist-top"><button class="circle red" data-go="#/" title="Exit clinic">⏏</button>
-        <div class="search grow" style="margin:0"><input id="p-q" placeholder="Search name, mobile or ID" value="${esc(state.q)}" autocomplete="off"></div>
+        <div class="search grow" style="margin:0"><input id="p-q" placeholder="Find patient" title="Search by name, mobile number or office ID" value="${esc(state.q)}" autocomplete="off"></div>
         <button class="circle green" id="p-add" title="Add patient">＋</button></div>
       <div class="plist-body" id="p-list"></div>
       <div class="plist-tabs"><button data-tab="today">Today's queue</button><button data-tab="all">All patients</button></div>
@@ -99,7 +99,7 @@ async function drawPatient() {
       <div class="muted">${esc(p.sex || 'Female')}${p.dob ? ', ' + esc(age(p.dob)) + (p.dobEstimated ? '' : '') : ''} &nbsp; <b style="color:var(--ink2)">${esc(p.officeId || '')}</b> &nbsp; ${esc(p.mobile || '')}${p.relative ? ' · ' + esc(p.relative) : ''}</div></div>
     <button class="btn sm ${inQueue ? 'ghost' : ''}" id="p-checkin">${inQueue ? '✓ Checked in' : 'Check in'}</button>
     <button class="btn sm ghost" id="p-edit">Edit</button>
-    <a class="btn sm wa" href="${waLink(p.mobile, '', S.settings.cc)}" target="_blank" rel="noopener">WhatsApp</a></div>
+    ${p.mobile ? `<a class="btn sm wa" href="${waLink(p.mobile, '', S.settings.cc)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
   <div class="actions">
     <button class="btn primary" data-go="#/consult/${encodeURIComponent(p.id)}">New Consult</button>
     <button class="btn" id="a-fu" ${visits.length ? '' : 'disabled'}>Follow Up</button>
@@ -113,7 +113,8 @@ async function drawPatient() {
       ${histBlock(p)}
       <div style="border-top:1px solid var(--line);margin:12px -16px 0;padding:12px 16px 0"><div class="card-h"><h3>Obstetric History</h3><div class="right"><button class="btn sm ghost" id="e-obs">Edit</button></div></div>
         <div class="gpal">${['G', 'P', 'A', 'L'].map((k) => `<span>${k}<sub>${esc(g[k] || 0)}</sub></span>`).join('')}${+g.E ? `<span>E<sub>${esc(g.E)}</sub></span>` : ''}</div>
-        ${obstetricLines(p).map((l) => `<div style="margin-left:8px">${esc(l)}</div>`).join('')}</div>
+        ${obstetricLines(p).map((l) => `<div style="margin-left:8px">${esc(l)}</div>`).join('')}
+        ${pregProblem(p) ? `<div class="banner" style="margin-top:8px">⚠ ${esc(pregProblem(p))}</div>` : ''}</div>
       <div style="border-top:1px solid var(--line);margin:12px -16px 0;padding:12px 16px 0"><div class="card-h"><h3>Menstrual History</h3><div class="right"><button class="btn sm ghost" id="e-men">Edit</button></div></div>
         ${menBlock(p)}</div>
     </div>
@@ -122,16 +123,16 @@ async function drawPatient() {
     ${labsCard(labs)}
     ${vacCard(vacs)}
     ${certs.length ? `<div class="card"><div class="card-h"><h2>Certificates</h2></div>${certs.sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((c) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(c.title)} <span class="muted small">${fmtD(c.date)}</span></span><button class="btn sm ghost" data-cert="${esc(c.id)}">Print</button></div>`).join('')}</div>` : ''}
-    ${bills.length ? `<div class="card"><div class="card-h"><h2>Bills</h2><span class="right muted small">Total ${money(bills.reduce((a, b) => a + (+b.paid || 0), 0))} paid</span></div>${bills.sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((b) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(b.no)} · ${fmtD(b.date)} · ${esc(b.items.map((i) => i.n).join(', '))}</span><b>${money(b.total)}</b>${b.total - b.paid > 0 ? '<span class="badge red">Due</span>' : ''}<button class="btn sm ghost" data-bill="${esc(b.id)}">Print</button></div>`).join('')}</div>` : ''}
-    <div class="card"><div class="card-h"><h2>Photos &amp; documents</h2><div class="right"><label class="btn sm ghost">+ Add<input type="file" id="att-file" accept="image/*" hidden></label></div></div>
-      ${atts.length ? `<div class="row wrap">${atts.map((a) => a.data ? `<img src="data:${a.mime};base64,${a.data}" data-att="${esc(a.id)}" style="width:110px;height:110px;object-fit:cover;border-radius:8px;cursor:pointer" title="${esc(fmtD(a.date))}">` : `<div class="img-slot" style="width:110px;height:110px" title="This photo was stored on the old app's servers and never downloaded to the iPad">not on iPad</div>`).join('')}</div>` : '<div class="empty small">No photos.</div>'}</div>
+    ${bills.length ? `<div class="card"><div class="card-h"><h2>Bills</h2><span class="right muted small">Total ${money(bills.filter((b) => b.status !== 'cancelled').reduce((a, b) => a + (+b.paid || 0), 0))} paid</span></div>${bills.sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((b) => { const off = b.status === 'cancelled'; const due = off ? 0 : b.total - b.paid; return `<div class="row wrap" style="padding:6px 0;border-bottom:1px solid var(--line)${off ? ';opacity:.55' : ''}"><span class="grow" ${off ? 'style="text-decoration:line-through"' : ''}>${esc(b.no)} · ${fmtD(b.date)} · ${esc(b.items.map((i) => i.n).join(', '))}</span><b>${money(b.total)}</b>${off ? '<span class="badge gray">Cancelled</span>' : due > 0 ? `<span class="badge red">Due ${money(due)}</span>` : ''}${!off && due > 0 ? `<button class="btn sm" data-pay="${esc(b.id)}">Record payment</button>` : ''}<button class="btn sm ghost" data-bill="${esc(b.id)}">Print</button>${off ? '' : `<button class="icon-btn" data-billx="${esc(b.id)}" title="Cancel this bill">✕</button>`}</div>`; }).join('')}</div>` : ''}
+    <div class="card"><div class="card-h"><h2>Photos &amp; documents</h2><div class="right"><label class="btn sm ghost">+ Add<input type="file" id="att-file" accept="image/*,application/pdf" hidden></label></div></div>
+      ${atts.length ? `<div class="row wrap">${atts.map((a) => a.data && a.mime === 'application/pdf' ? `<div class="img-slot" data-att="${esc(a.id)}" style="width:110px;height:110px;cursor:pointer;flex-direction:column;text-align:center;padding:6px" title="${esc(fmtD(a.date))}"><b style="font-size:1.6rem">PDF</b><span class="tiny ellip" style="max-width:100px">${esc(a.name || '')}</span></div>` : a.data ? `<img src="data:${a.mime};base64,${a.data}" data-att="${esc(a.id)}" style="width:110px;height:110px;object-fit:cover;border-radius:8px;cursor:pointer" title="${esc(fmtD(a.date))}">` : `<div class="img-slot" style="width:110px;height:110px" title="This photo was stored on the old app's servers and never downloaded to the iPad">not on iPad</div>`).join('')}</div>` : '<div class="empty small">No photos.</div>'}</div>
   </div>
   <div id="rx-col">${visits.length ? '' : '<div class="card empty">No prescriptions yet. Start with <b>New Consult</b>.</div>'}</div></div>`;
   drawRxCards(ctx);
   $$('.anc', main).forEach((t) => { const sc = t.closest('.tscroll'); if (sc) sc.scrollLeft = sc.scrollWidth; });
   // wire up
   $('#p-coll').onclick = () => { state.collapsed = !state.collapsed; $('.clinic').classList.toggle('collapsed', state.collapsed); if (innerWidth <= 720) go('#/clinic'); };
-  $('#p-edit').onclick = () => patientForm(p, () => redraw());
+  $('#p-edit').onclick = () => patientForm(p, async () => { await drawList(); redraw(); }); // the list shows the new name too
   $('#p-checkin').onclick = async () => {
     const k = 'queue:' + ymd();
     let list = (await DB.kvGet(k, [])) || [];
@@ -148,14 +149,13 @@ async function drawPatient() {
   $('#a-lab').onclick = () => labEditor(p, redraw);
   main.querySelectorAll('[data-cert]').forEach((b) => (b.onclick = () => printDoc(certHtml(certs.find((c) => c.id === b.dataset.cert), p))));
   main.querySelectorAll('[data-bill]').forEach((b) => (b.onclick = () => printDoc(receiptHtml(bills.find((c) => c.id === b.dataset.bill), p))));
-  main.querySelectorAll('[data-att]').forEach((im) => (im.onclick = () => { const a = atts.find((x) => x.id === im.dataset.att); modal({ title: `Photo · ${fmtDL((a.date || '').slice(0, 10))}`, size: 'wide', body: `<img src="${im.src}" style="max-width:100%;display:block;margin:auto">`, foot: `<button class="btn danger" data-delatt>Delete</button>`, onMount: (el, close) => { $('[data-delatt]', el).onclick = async () => { if (await confirmBox('Delete this photo?', 'Delete', true)) { await DB.del('attachments', a.id); close(); redraw(); } }; } }); }));
+  main.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => paymentModal(bills.find((c) => c.id === b.dataset.pay), redraw)));
+  main.querySelectorAll('[data-billx]').forEach((b) => (b.onclick = () => cancelBill(bills.find((c) => c.id === b.dataset.billx), redraw)));
+  main.querySelectorAll('[data-att]').forEach((im) => (im.onclick = () => { const a = atts.find((x) => x.id === im.dataset.att); if (a.mime === 'application/pdf') return openPdf(a); modal({ title: `Photo · ${fmtDL((a.date || '').slice(0, 10))}`, size: 'wide', body: `<img src="${im.src}" style="max-width:100%;display:block;margin:auto">`, foot: `<button class="btn danger" data-delatt>Delete</button>`, onMount: (el, close) => { $('[data-delatt]', el).onclick = async () => { if (await confirmBox('Delete this photo?', 'Delete', true)) { await DB.del('attachments', a.id); close(); redraw(); } }; } }); }));
   $('#att-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     e.target.value = ''; // the same file can be picked again
-    const url = await shrinkImage(await fileToDataURL(f), 1600, 'image/jpeg');
-    const [, mime, data] = url.match(/^data:([^;]+);base64,(.*)$/);
-    await DB.put('attachments', { id: uid('att'), patientId: p.id, date: nowLocal(), mime, data, name: f.name, kind: 'Photo' });
-    toast('Photo added'); redraw();
+    if (await addAttachment(p.id, f)) redraw();
   };
   $$('[data-addlab]', main).forEach((b) => (b.onclick = () => labEditor(p, redraw)));
   $$('[data-lab-del]', main).forEach((b) => (b.onclick = async () => { if (await confirmBox('Delete this result?', 'Delete', true)) { await DB.del('labs', b.dataset.labDel); redraw(); } }));
@@ -190,7 +190,7 @@ function ancCard(ctx, preg) {
   const rows = ancRows(ctx, preg.lmp);
   const L = [['GA', 'ga', 'weeks'], ['BP', 'bp', 'mmHg'], ['Weight', 'wt', 'kg'], ['P/A Uterus', 'ut'], ['Fundal Ht.', 'fh', 'cm'], ['Fetus present', 'fetus'], ['Fetal Presentation', 'pres'], ['Fetal Heart Rate', 'fhr'], ['Fetal Movement', 'mov'], ['USG', 'usg']];
   return `<div class="card"><div class="card-h"><h2>🤰 Pregnancy</h2><span class="badge">${esc(preg.ga || '')}</span></div>
-    <dl class="kv" style="margin-bottom:10px"><dt>LMP</dt><dd>${fmtDL(preg.lmp)}</dd><dt>EDD (LMP)</dt><dd><b>${fmtDL(preg.edd)}</b> · ${daysBetween(ymd(), preg.edd) >= 0 ? `${daysBetween(ymd(), preg.edd)} days to go` : `<span class="badge red">${-daysBetween(ymd(), preg.edd)} days past EDD</span>`}</dd>${preg.eddUsg ? `<dt>EDD (USG)</dt><dd><b>${fmtDL(preg.eddUsg)}</b> · GA ${esc(preg.gaUsg)}</dd>` : ''}</dl>
+    <dl class="kv" style="margin-bottom:10px"><dt>LMP</dt><dd>${fmtDL(preg.lmp)}${preg.lmpKnown ? '' : ' <span class="muted small">(not known; dated back from the USG EDD)</span>'}</dd><dt>${preg.lmpKnown ? 'EDD (LMP)' : 'EDD'}</dt><dd><b>${fmtDL(preg.edd)}</b> · ${daysBetween(ymd(), preg.edd) >= 0 ? `${daysBetween(ymd(), preg.edd)} days to go` : `<span class="badge red">${-daysBetween(ymd(), preg.edd)} days past EDD</span>`}</dd>${preg.eddUsg && preg.lmpKnown ? `<dt>EDD (USG)</dt><dd><b>${fmtDL(preg.eddUsg)}</b> · GA ${esc(preg.gaUsg)}</dd>` : ''}</dl>
     ${rows.length ? `<div class="tscroll"><table class="t anc"><tbody>${L.map(([lab, k, u]) => `<tr><td>${lab}${u ? ` <span class="muted tiny">${u}</span>` : ''}</td>${rows.map((r) => `<td>${k === 'ga' ? `<b>${esc(r.ga)}</b><div class="tiny muted">${fmtD(r.d)}</div>` : esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty small">The ANC chart fills in from each antenatal visit.</div>'}</div>`;
 }
 function vitalsCard(vitals) {
@@ -314,11 +314,12 @@ function drawRxCards(ctx) {
     const v = ctx.visits[+b.closest('[data-v]').dataset.v];
     const p = ctx.p;
     if (b.dataset.a === 'print') { const d = v.date.slice(0, 10); printDoc(rxHtml(v, p, { vitals: vitalsOn(ctx.vitals, d, v), labs: ctx.labs.filter((l) => l.visitId === v.id) })); }
+    if (b.dataset.a === 'wa' && !p.mobile) return toast('No mobile number for this patient');
     if (b.dataset.a === 'wa') window.open(waLink(p.mobile, rxText(v, p), S.settings.cc), '_blank');
     if (b.dataset.a === 'edit') go(`#/consult/${encodeURIComponent(p.id)}/${encodeURIComponent(v.id)}`);
     if (b.dataset.a === 'repeat') followUpModal(p, v);
     if (b.dataset.a === 'tmpl') { const n = await promptBox('Template name', (v.diagnosis?.[0]?.n || v.complaints?.[0]?.n || 'My template')); if (n) { S.templates.push({ id: uid('tpl'), n, complaints: v.complaints, findings: v.findings, diagnosis: v.diagnosis, meds: v.meds, tests: v.tests, advice: v.advice, procedures: v.procedures }); await saveTemplates(); toast('Template saved'); } }
-    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? This cannot be undone.`, 'Delete', true)) { await DB.del('visits', v.id); for (const r of ctx.vitals) if (r.visitId === v.id) await DB.del('vitals', r.id); await DB.kvDel('draft:' + v.id); const { invalidateVisits } = await import('./state.js'); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
+    if (b.dataset.a === 'del') { if (await confirmBox(`Delete the prescription of ${fmtDL(v.date)}? This cannot be undone.`, 'Delete', true)) { await DB.del('visits', v.id); for (const r of ctx.vitals) if (r.visitId === v.id) await DB.del('vitals', r.id); for (const r of ctx.labs) if (r.visitId === v.id) await DB.del('labs', r.id); await DB.kvDel('draft:' + v.id); invalidateVisits(); const vs = await visitsOf(p.id); p.visitCount = vs.length; p.lastVisit = vs[0]?.date || ''; await DB.put('patients', p); redraw(); } }
   };
 }
 export function vitalsOn(vitals, d, v) { const o = {}; for (const r of vitals) if (r.date === d) o[r.k] = r.v; return { ...o, ...(v?.vitals || {}) }; }
@@ -341,25 +342,57 @@ export function followUpModal(p, v) {
   });
 }
 
-// ---------- vaccination grid ----------
+// ---------- attachments (photos and PDFs) ----------
+export async function addAttachment(pid, f, visitId = '') {
+  const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  if (isPdf && f.size > 15e6) { toast('This PDF is over 15 MB. Please use a smaller file.'); return false; }
+  const url = isPdf ? await fileToDataURL(f) : await shrinkImage(await fileToDataURL(f), 1600, 'image/jpeg');
+  const [, mime, data] = url.match(/^data:([^;]+);base64,(.*)$/) || [];
+  if (!data) { toast('Could not read this file'); return false; }
+  await DB.put('attachments', { id: uid('att'), patientId: pid, ...(visitId ? { visitId } : {}), date: nowLocal(), mime: isPdf ? 'application/pdf' : mime, data, name: f.name, kind: isPdf ? 'Document' : 'Photo' });
+  toast(isPdf ? 'PDF added' : 'Photo added');
+  return true;
+}
+function openPdf(a) {
+  const bytes = Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  modal({ title: esc(a.name || 'Document'), size: 'wide', body: `<p class="muted small">Added ${esc(fmtDL((a.date || '').slice(0, 10)))}</p><a class="btn primary" href="${url}" target="_blank" rel="noopener">Open PDF</a>`,
+    foot: `<button class="btn danger" data-delatt>Delete</button>`,
+    onMount: (el, close) => { $('[data-delatt]', el).onclick = async () => { if (await confirmBox('Delete this document?', 'Delete', true)) { await DB.del('attachments', a.id); close(); redraw(); } }; },
+    onClose: () => setTimeout(() => URL.revokeObjectURL(url), 60000) });
+}
+
+// ---------- vaccinations: one record per dose (FHIR Immunization), so yearly flu or Tdap in each pregnancy all keep their own row ----------
 function vaccinationModal(p, vacs, onSaved) {
   const list = S.settings.vaccines || [];
-  const byName = Object.fromEntries(vacs.map((v) => [v.n, v]));
-  const extra = vacs.filter((v) => !list.some((x) => x.n === v.n)).map((v) => ({ id: v.vaccineId, n: v.n, group: '', brands: [] }));
-  const all = [...list, ...extra];
+  const rows = vacs.slice().sort((a, b) => (a.given || a.due || '9').localeCompare(b.given || b.due || '9')).map((v) => ({ ...v }));
+  const removed = [];
+  const brandsOf = (r) => (list.find((x) => x.id === r.vaccineId || x.n === r.n)?.brands || []);
+  const rowHtml = (r, i) => `<tr data-i="${i}"><td><b>${esc(r.n)}</b><div class="tiny muted">${esc(list.find((x) => x.id === r.vaccineId)?.group || '')}</div></td><td><input type="date" data-c="due" value="${esc(r.due || '')}"></td><td><div class="row"><input type="date" data-c="given" value="${esc(r.given || '')}" max="${ymd()}"><button class="btn sm ghost" data-today title="Given today">Today</button></div></td><td><input data-c="brand" list="vb${i}" value="${esc(r.brand || '')}" style="min-width:110px"><datalist id="vb${i}">${brandsOf(r).map((b) => `<option>${esc(b)}</option>`).join('')}</datalist></td><td><input data-c="note" value="${esc(r.note || '')}"></td><td><button class="icon-btn" data-rmv title="Remove this dose">🗑</button></td></tr>`;
   modal({
     title: 'Vaccination', size: 'wide',
-    body: `<table class="t"><thead><tr><th>Vaccine</th><th>Due date</th><th>Given on</th><th>Brand</th><th>Note</th></tr></thead><tbody>${all.map((x, i) => { const r = byName[x.n] || {}; return `<tr data-i="${i}"><td><b>${esc(x.n)}</b><div class="tiny muted">${esc(x.group || '')}</div></td><td><input type="date" data-c="due" value="${esc(r.due || '')}"></td><td><div class="row"><input type="date" data-c="given" value="${esc(r.given || '')}"><button class="btn sm ghost" data-today title="Given today">Today</button></div></td><td><input data-c="brand" list="vb${i}" value="${esc(r.brand || '')}" style="min-width:120px"><datalist id="vb${i}">${(x.brands || []).map((b) => `<option>${esc(b)}</option>`).join('')}</datalist></td><td><input data-c="note" value="${esc(r.note || '')}"></td></tr>`; }).join('')}</tbody></table>
-    <p class="muted small">Edit the vaccine list in Settings → Vaccines.</p>`,
+    body: `<div class="row wrap" style="margin-bottom:10px"><select id="vx-pick" style="width:auto"><option value="">Add a dose…</option>${list.map((x, i) => `<option value="${i}">${esc(x.n)}${x.group ? ` (${esc(x.group)})` : ''}</option>`).join('')}</select><span class="muted small">Each dose is its own row. Edit the vaccine list in Settings → Vaccines.</span></div>
+      <div class="tscroll"><table class="t"><thead><tr><th>Vaccine</th><th>Due date</th><th>Given on</th><th>Brand</th><th>Note</th><th></th></tr></thead><tbody id="vx-rows"></tbody></table></div>`,
     foot: `<button class="btn primary" data-save>Save</button>`,
     onMount(el, close) {
-      el.addEventListener('click', (e) => { const t = e.target.closest('[data-today]'); if (t) t.previousElementSibling.value = ymd(); });
+      const tb = $('#vx-rows', el);
+      const sync = () => $$('tr[data-i]', tb).forEach((tr) => { const r = rows[+tr.dataset.i]; $$('[data-c]', tr).forEach((i) => (r[i.dataset.c] = i.value.trim())); });
+      const draw = () => { tb.innerHTML = rows.map(rowHtml).join('') || '<tr><td colspan="6" class="muted">No vaccinations yet. Pick one above.</td></tr>'; };
+      draw();
+      $('#vx-pick', el).onchange = (e) => { if (e.target.value === '') return; sync(); const x = list[+e.target.value]; rows.push({ n: x.n, vaccineId: x.id }); e.target.value = ''; draw(); };
+      el.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-today]'); if (t) t.previousElementSibling.value = ymd();
+        const rm = e.target.closest('[data-rmv]'); if (rm) { sync(); const [r] = rows.splice(+rm.closest('tr').dataset.i, 1); if (r.id) removed.push(r.id); draw(); }
+      });
+      let busy = false;
       $('[data-save]', el).onclick = async () => {
-        for (const tr of $$('tr[data-i]', el)) {
-          const x = all[+tr.dataset.i], old = byName[x.n];
-          const val = Object.fromEntries($$('[data-c]', tr).map((i) => [i.dataset.c, i.value.trim()]));
-          if (!val.due && !val.given && !val.brand && !val.note) { if (old) await DB.del('vaccinations', old.id); continue; }
-          await DB.put('vaccinations', { ...(old || {}), id: old?.id || uid('vac'), patientId: p.id, vaccineId: x.id, n: x.n, ...val });
+        if (busy) return; busy = true;
+        sync();
+        for (const id of removed) await DB.del('vaccinations', id);
+        for (const r of rows) {
+          if (r.given && r.given > ymd()) { busy = false; return toast(`${r.n}: the date given is in the future`); }
+          if (!r.due && !r.given && !r.brand && !r.note) { if (r.id) await DB.del('vaccinations', r.id); continue; }
+          await DB.put('vaccinations', { ...r, id: r.id || uid('vac'), patientId: p.id });
         }
         close(); toast('Vaccinations saved'); onSaved?.();
       };
@@ -376,59 +409,111 @@ export const CERT_TEMPLATES = [
   ['To Whom It May Concern', 'This is to certify that <b>{name}</b>, {age}, ...'],
   ['Referral Letter', 'Dear Doctor,<br><br>I am referring <b>{name}</b>, {age}, {gpal}, for your expert opinion and further management of <b>{diagnosis}</b>.<br><br>Relevant history: ...<br><br>Thank you.'],
 ];
-function certificateModal(p, onSaved) {
+async function certificateModal(p, onSaved) {
   const preg = pregInfo(p);
-  const fill = (t) => t.replace(/\{(\w+)\}/g, (_, k) => ({ name: esc(p.name), age: esc(age(p.dob) ? age(p.dob).split(' ')[0].replace('y', ' years') : ''), date: fmtDL(ymd()), she: p.sex === 'Male' ? 'he' : 'she', She: p.sex === 'Male' ? 'He' : 'She', lmp: preg ? fmtDL(preg.lmp) : '___', edd: preg ? fmtDL(preg.eddUsg || preg.edd) : '___', ga: preg ? preg.ga.replace('w', ' weeks').replace('d', ' days') : '___', gpal: esc(Object.entries(p.obstetric?.gpale || {}).map(([a, b]) => a + b).join('')) }[k] ?? '________'));
+  const last = (await visitsOf(p.id))[0];
+  const dx = (last?.diagnosis || []).map((d) => d.n).join(', ');
+  const yrs = p.dob ? Math.floor(daysBetween(p.dob, ymd()) / 365.25) : null;
+  const ageWords = yrs == null || !age(p.dob) ? '' : yrs >= 2 ? `${yrs} years` : `${age(p.dob).replace('m', '')} months`;
+  const fill = (t) => t.replace(/\{(\w+)\}/g, (_, k) => ({ name: esc(p.name), age: esc(ageWords), date: fmtDL(ymd()), she: p.sex === 'Male' ? 'he' : 'she', She: p.sex === 'Male' ? 'He' : 'She', lmp: preg?.lmpKnown ? fmtDL(preg.lmp) : '___', edd: preg ? fmtDL(preg.eddUsg || preg.edd) : '___', ga: preg?.ga ? preg.ga.replace('w', ' weeks').replace('d', ' days') : '___', gpal: esc(Object.entries(p.obstetric?.gpale || {}).map(([a, b]) => a + b).join('')), diagnosis: dx ? esc(dx) : '________' }[k] ?? '________'));
   modal({
     title: 'Certificate', size: 'wide',
     body: `<div class="chips">${CERT_TEMPLATES.map(([t], i) => `<button class="chip sm" data-t="${i}">${esc(t)}</button>`).join('')}</div>
-      <div class="field"><label>Title</label><input id="c-title"></div>
+      <div class="row wrap"><div class="field grow"><label>Title</label><input id="c-title"></div><div class="field"><label>Certificate date</label><input type="date" id="c-date" value="${ymd()}"></div></div>
       <div class="field"><label>Text <span class="muted">(fill in the blanks; you can type freely)</span></label><div id="c-text" contenteditable="true" style="min-height:200px;border:1.5px solid var(--line);border-radius:9px;padding:12px;line-height:1.7"></div></div>`,
     foot: `<button class="btn primary" data-save>Save &amp; print</button>`,
     onMount(el, close) {
       $$('[data-t]', el).forEach((b) => (b.onclick = () => { const [t, body] = CERT_TEMPLATES[+b.dataset.t]; $('#c-title', el).value = t.toUpperCase(); $('#c-text', el).innerHTML = fill(body); $$('[data-t]', el).forEach((x) => x.classList.toggle('on', x === b)); }));
       $('[data-t]', el).click();
+      let busy = false;
       $('[data-save]', el).onclick = async () => {
-        const c = { id: uid('cert'), patientId: p.id, date: nowLocal(), title: $('#c-title', el).value.trim() || 'Certificate', html: $('#c-text', el).innerHTML };
+        if (busy) return; busy = true;
+        const d = $('#c-date', el).value || ymd();
+        const c = { id: uid('cert'), patientId: p.id, date: d + nowLocal().slice(10), title: $('#c-title', el).value.trim() || 'Certificate', html: $('#c-text', el).innerHTML };
         await DB.put('certificates', c); close(); printDoc(certHtml(c, p)); onSaved?.();
       };
     },
   });
 }
 
-// ---------- bill / payment ----------
+// ---------- bill / payment (FHIR Invoice: cancelled bills stay, marked, instead of being deleted) ----------
+const int0 = (v) => Math.max(0, Math.round(+v || 0));
 export function billModal(p, visit, onSaved) {
   const st = S.settings;
   const items = [];
   modal({
     title: 'Bill / Payment', size: 'wide',
-    body: `<div class="chips">${st.billItems.map((b, i) => `<button class="chip sm" data-i="${i}">${esc(b.n)}${b.p ? ` · ${money(b.p)}` : ''}</button>`).join('')}<button class="chip sm" data-custom>+ Other item</button></div>
-      <table class="t"><thead><tr><th>Item</th><th style="width:80px">Qty</th><th style="width:120px">Rate ₹</th><th style="width:100px">Amount</th><th></th></tr></thead><tbody id="b-rows"></tbody></table>
-      <div class="grid4" style="margin-top:12px"><div class="field"><label>Discount ₹</label><input id="b-disc" type="number" value="0"></div><div class="field"><label>Total</label><input id="b-total" readonly></div><div class="field"><label>Paid ₹</label><input id="b-paid" type="number"></div><div class="field"><label>Mode</label><select id="b-mode">${st.payModes.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>
+    body: `<div class="chips">${st.billItems.map((b, i) => `<button class="chip sm" data-i="${i}">${esc(b.n || 'Item')}${b.p ? ` · ${money(b.p)}` : ''}</button>`).join('')}<button class="chip sm" data-custom>+ Other item</button></div>
+      <div class="tscroll"><table class="t"><thead><tr><th>Item</th><th style="width:80px">Qty</th><th style="width:120px">Rate ₹</th><th style="width:100px">Amount</th><th></th></tr></thead><tbody id="b-rows"></tbody></table></div>
+      <div class="grid4" style="margin-top:12px"><div class="field"><label>Discount ₹</label><input id="b-disc" type="number" min="0" inputmode="numeric" value="0"></div><div class="field"><label>Total</label><input id="b-total" readonly></div><div class="field"><label>Paid now ₹</label><input id="b-paid" type="number" min="0" inputmode="numeric"></div><div class="field"><label>Mode</label><select id="b-mode">${(st.payModes.length ? st.payModes : ['Cash']).map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>
+      <p class="small" id="b-warn" style="color:var(--red)"></p>
       <div class="field"><label>Note</label><input id="b-note"></div>`,
     foot: `<button class="btn ghost" data-saveonly>Save</button><button class="btn primary" data-save>Save &amp; print receipt</button>`,
     onMount(el, close) {
       const tb = $('#b-rows', el);
       let paidTouched = false;
-      const total = () => Math.max(0, items.reduce((a, it) => a + it.p * it.qty, 0) - (+$('#b-disc', el).value || 0));
-      const draw = () => {
-        tb.innerHTML = items.map((it, i) => `<tr data-r="${i}"><td><input data-c="n" value="${esc(it.n)}"></td><td><input data-c="qty" type="number" min="1" value="${it.qty}"></td><td><input data-c="p" type="number" value="${it.p}"></td><td>${money(it.p * it.qty)}</td><td><button class="icon-btn" data-del>✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tap an item above to add it.</td></tr>';
-        $('#b-total', el).value = total(); if (!paidTouched) $('#b-paid', el).value = total();
+      const sub = () => items.reduce((a, it) => a + it.p * it.qty, 0);
+      const disc = () => Math.min(int0($('#b-disc', el).value), sub());
+      const total = () => sub() - disc();
+      const check = () => {
+        const w = [];
+        if (int0($('#b-disc', el).value) > sub()) w.push(`The discount is more than the bill (${money(sub())}); it is capped at that.`);
+        if (+$('#b-disc', el).value < 0) w.push('A discount cannot be negative.');
+        if (int0($('#b-paid', el).value) > total()) w.push('Paid is more than the total; only the total is recorded.');
+        $('#b-warn', el).textContent = w.join(' ');
       };
-      tb.oninput = (e) => { const r = e.target.closest('[data-r]'); if (!r) return; const it = items[+r.dataset.r]; const c = e.target.dataset.c; it[c] = c === 'n' ? e.target.value : +e.target.value || 0; $('#b-total', el).value = total(); if (!paidTouched) $('#b-paid', el).value = total(); r.children[3].textContent = money(it.p * it.qty); };
+      const upd = () => { $('#b-total', el).value = total(); if (!paidTouched) $('#b-paid', el).value = total(); check(); };
+      const draw = () => {
+        tb.innerHTML = items.map((it, i) => `<tr data-r="${i}"><td><input data-c="n" value="${esc(it.n)}"></td><td><input data-c="qty" type="number" min="1" inputmode="numeric" value="${it.qty}"></td><td><input data-c="p" type="number" min="0" inputmode="numeric" value="${it.p}"></td><td>${money(it.p * it.qty)}</td><td><button class="icon-btn" data-del>✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tap an item above to add it.</td></tr>';
+        upd();
+      };
+      // quantities are whole numbers of at least 1, rates are never negative
+      tb.oninput = (e) => { const r = e.target.closest('[data-r]'); if (!r) return; const it = items[+r.dataset.r]; const c = e.target.dataset.c; it[c] = c === 'n' ? e.target.value : c === 'qty' ? Math.max(1, int0(e.target.value)) : int0(e.target.value); r.children[3].textContent = money(it.p * it.qty); upd(); };
       tb.onclick = (e) => { if (e.target.closest('[data-del]')) { items.splice(+e.target.closest('[data-r]').dataset.r, 1); draw(); } };
-      $('#b-disc', el).oninput = draw; $('#b-paid', el).oninput = () => (paidTouched = true);
-      el.querySelector('.chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.custom !== undefined) items.push({ n: '', qty: 1, p: 0 }); else { const x = st.billItems[+b.dataset.i]; items.push({ n: x.n, qty: 1, p: +x.p || 0 }); } draw(); };
+      $('#b-disc', el).oninput = upd; $('#b-paid', el).oninput = () => { paidTouched = true; check(); };
+      el.querySelector('.chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.custom !== undefined) items.push({ n: '', qty: 1, p: 0 }); else { const x = st.billItems[+b.dataset.i]; items.push({ n: x.n, qty: 1, p: int0(x.p) }); } draw(); };
       draw();
+      let busy = false;
       const save = async (print) => {
-        const its = items.filter((i) => i.n);
+        if (busy) return; // a double tap must not make two bills
+        const its = items.filter((i) => i.n.trim());
         if (!its.length) return toast('Add at least one item');
+        busy = true; $$('.modal-f .btn', el).forEach((b) => (b.disabled = true));
+        // take the receipt number before anything is awaited
         const num = Math.max(1, Math.floor(+st.receiptNext) || 1);
-        const b = { id: uid('bill'), no: `${st.receiptPrefix}${num}`, patientId: p.id, visitId: visit?.id || '', date: ymd(), items: its, discount: +$('#b-disc', el).value || 0, total: total(), paid: +$('#b-paid', el).value || 0, mode: $('#b-mode', el).value, note: $('#b-note', el).value.trim() };
-        await DB.put('bills', b); await saveSettings({ receiptNext: num + 1 });
+        const saving = saveSettings({ receiptNext: num + 1 });
+        const t = total(), paid = Math.min(int0($('#b-paid', el).value), t), mode = $('#b-mode', el).value;
+        const b = { id: uid('bill'), no: `${st.receiptPrefix}${num}`, status: 'issued', patientId: p.id, visitId: visit?.id || '', date: ymd(), items: its, discount: disc(), total: t, paid, mode, payments: paid ? [{ date: ymd(), amt: paid, mode }] : [], note: $('#b-note', el).value.trim() };
+        await saving; await DB.put('bills', b);
         close(); toast(`Bill ${b.no} saved`); if (print) printDoc(receiptHtml(b, p)); onSaved?.(b);
       };
       $('[data-save]', el).onclick = () => save(true); $('[data-saveonly]', el).onclick = () => save(false);
     },
   });
+}
+// a later payment towards a bill's balance
+export function paymentModal(b, onSaved) {
+  const due = b.total - b.paid;
+  modal({ title: `Payment for ${esc(b.no)}`, size: 'narrow',
+    body: `<p>Balance due: <b>${money(due)}</b></p><div class="grid2"><div class="field"><label>Amount ₹</label><input id="py-a" type="number" min="1" inputmode="numeric" value="${due}"></div><div class="field"><label>Mode</label><select id="py-m">${(S.settings.payModes.length ? S.settings.payModes : ['Cash']).map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>`,
+    foot: `<button class="btn primary" data-ok>Save payment</button>`,
+    onMount(el, close) {
+      let busy = false;
+      $('[data-ok]', el).onclick = async () => {
+        const amt = int0($('#py-a', el).value);
+        if (!amt) return toast('Enter an amount');
+        if (amt > due) return toast(`That is more than the ${money(due)} due`);
+        if (busy) return; busy = true;
+        const mode = $('#py-m', el).value;
+        const payments = [...(b.payments || (b.paid ? [{ date: b.date, amt: b.paid, mode: b.mode }] : [])), { date: ymd(), amt, mode }];
+        await DB.put('bills', { ...b, payments, paid: b.paid + amt });
+        close(); toast('Payment recorded'); onSaved?.();
+      };
+    } });
+}
+export async function cancelBill(b, onSaved) {
+  const why = await promptBox(`Cancel bill ${b.no}? It stays on record, marked cancelled. Reason:`, '', 'e.g. entered twice');
+  if (why === null) return;
+  await DB.put('bills', { ...b, status: 'cancelled', cancelledOn: nowLocal(), cancelReason: why });
+  toast(`Bill ${b.no} cancelled`); onSaved?.();
 }

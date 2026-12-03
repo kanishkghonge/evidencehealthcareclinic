@@ -2,7 +2,7 @@
 // vaccines, patients & messages, security, backup & data, learned terms, app.
 import * as DB from './db.js';
 import { S, saveSettings, PRINT_ITEMS, importData, downloadBackup, buildBackup, wipeAll, removeMock, counts, forgetLearned, saveTemplates, DEFAULT_VACCINES } from './state.js';
-import { $, $$, esc, toast, modal, confirmBox, fileToDataURL, cleanSignature, shrinkImage, readMaybeGzip, gzip, ymd, fmtDL, uid, nowLocal, addDays } from './util.js';
+import { $, $$, esc, toast, modal, confirmBox, promptBox, fileToDataURL, cleanSignature, shrinkImage, readMaybeGzip, gzip, ymd, fmtDL, uid, nowLocal, addDays } from './util.js';
 import { topbar, setPin, go } from './main.js';
 import { rxHtml, paperStyle, PAPER } from './rx.js';
 
@@ -26,6 +26,12 @@ function bind(el, after) {
       // a number box being cleared to type a new value is not saved until it holds a number again
       if (i.type === 'number' && (i.value === '' || !Number.isFinite(+i.value))) return;
       let v = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value;
+      // numbers are held to the box's own min / max (a lock time of -1 used to lock the app for good)
+      if (i.type === 'number') {
+        if (i.min !== '' && v < +i.min) v = +i.min;
+        if (i.max !== '' && v > +i.max) v = +i.max;
+        if (i.step === '' || Number.isInteger(+i.step)) v = Math.round(v);
+      }
       if (b) await saveSettings({ [a]: { ...S.settings[a], [b]: v } }); else await saveSettings({ [a]: v });
       after?.();
     });
@@ -155,6 +161,7 @@ async function security(el) {
     <div class="row wrap"><input id="pin1" inputmode="numeric" maxlength="4" placeholder="New 4-digit passcode" style="width:200px" type="password"><input id="pin2" inputmode="numeric" maxlength="4" placeholder="Repeat" style="width:140px" type="password"><button class="btn primary" id="pin-set">${has ? 'Change' : 'Turn on'}</button>${has ? '<button class="btn danger" id="pin-off">Turn off</button>' : ''}</div>
     <div class="sp"></div>${F('Lock after this many minutes without use', I('lockMins', 'type="number" min="1" max="240" style="width:120px"'))}</div>`;
   bind(el);
+  $('[data-s="lockMins"]', el).onchange = (e) => { e.target.value = S.settings.lockMins; }; // show the value actually kept
   $('#pin-set', el).onclick = async () => { const a = $('#pin1', el).value, b = $('#pin2', el).value; if (!/^\d{4}$/.test(a)) return toast('Use exactly 4 digits'); if (a !== b) return toast('The two passcodes do not match'); await setPin(a); toast('Passcode set'); security(el); };
   if (has) $('#pin-off', el).onclick = async () => { if (await confirmBox('Turn off the passcode?', 'Turn off', true)) { await setPin(''); security(el); } };
 }
@@ -194,12 +201,24 @@ async function data(el) {
   $('#imp', el).onchange = (e) => e.target.files[0] && doImport(e.target.files[0], false);
   $('#rs', el).onchange = (e) => e.target.files[0] && doImport(e.target.files[0], true);
   $('#bk', el).onclick = async () => { await downloadBackup(); toast('Backup downloaded'); data(el); };
-  $('#bk-share', el).onclick = async () => {
-    const o = await buildBackup();
-    const blob = await gzip(JSON.stringify(o));
-    const file = new File([blob], `clinicmate-backup-${ymd()}.json.gz`, { type: 'application/gzip' });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'ClinicMate backup' }); await saveSettings({ lastBackup: ymd() }); data(el); } catch {} }
-    else { toast('Sharing files is not supported in this browser; downloading instead'); await downloadBackup(); data(el); }
+  // Building the backup takes a few seconds with thousands of patients. Safari only lets a page open the
+  // share sheet straight after a tap, so the file is built first and a second "Share now" tap shares it.
+  $('#bk-share', el).onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const label = btn.textContent; btn.textContent = 'Preparing backup…';
+    try {
+      const o = await buildBackup();
+      const blob = await gzip(JSON.stringify(o));
+      const file = new File([blob], `clinicmate-backup-${ymd()}.json.gz`, { type: 'application/gzip' });
+      if (!navigator.canShare?.({ files: [file] })) { toast('Sharing files is not supported in this browser; downloading instead'); await downloadBackup(); return data(el); }
+      modal({ title: 'Backup ready', size: 'narrow', body: `<p>${(blob.size / 1e6).toFixed(1)} MB. Tap Share, then pick WhatsApp, Drive, Files…</p>`, foot: '<button class="btn wa" data-sh>📤 Share now</button>',
+        onMount(m, close) {
+          $('[data-sh]', m).onclick = async () => {
+            try { await navigator.share({ files: [file], title: 'ClinicMate backup' }); await saveSettings({ lastBackup: ymd() }); close(); toast('Backup shared'); data(el); }
+            catch (err) { if (err.name !== 'AbortError') toast('Could not share: ' + err.message, 5000); }
+          };
+        } });
+    } catch (err) { toast('Could not make the backup: ' + err.message, 5000); }
+    finally { btn.disabled = false; btn.textContent = label; }
   };
   $('#persist', el) && ($('#persist', el).onclick = async () => { await DB.persist(); data(el); });
   $('#mock', el).onclick = async () => {
@@ -207,8 +226,8 @@ async function data(el) {
     catch (err) { $('#imp-msg', el).textContent = 'Could not load mock data: ' + err.message; }
   };
   $('#mock-rm', el).onclick = async () => { if (await confirmBox('Remove all mock patients and their records? Real patients are not touched.', 'Remove')) { const n = await removeMock(); toast(`Removed ${n} mock records`); data(el); } };
-  $('#wipe', el).onclick = () => modal({ title: 'Remove all data', size: 'narrow', body: `<p>This deletes <b>every patient and visit</b> from this browser and cannot be undone. Type <b>DELETE</b> to confirm.</p><input id="wc">`, foot: `<button class="btn danger" data-ok>Remove everything</button>`,
-    onMount(m, close) { $('[data-ok]', m).onclick = async () => { if ($('#wc', m).value !== 'DELETE') return toast('Type DELETE in capitals'); await wipeAll(); close(); toast('All data removed'); data(el); }; } });
+  $('#wipe', el).onclick = () => modal({ title: 'Remove all data', size: 'narrow', body: `<p>This deletes <b>every patient and visit</b> from this browser and cannot be undone. Type <b>DELETE</b> to confirm.</p><input id="wc" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">`, foot: `<button class="btn danger" data-ok>Remove everything</button>`,
+    onMount(m, close) { $('[data-ok]', m).onclick = async () => { if ($('#wc', m).value.trim().toUpperCase() !== 'DELETE') return toast('Type DELETE in capitals'); await wipeAll(); close(); toast('All data removed'); data(el); }; } });
 }
 function learned(el) {
   const kinds = [['symptoms', 'Complaints'], ['findings', 'Findings'], ['diagnoses', 'Diagnoses'], ['meds', 'Medicines'], ['tests', 'Investigations'], ['advice', 'Instructions'], ['procedures', 'Procedures']];
@@ -218,10 +237,13 @@ function learned(el) {
     const q = $('#lq', el).value.toLowerCase();
     $('#ll', el).innerHTML = kinds.map(([k, l]) => { const items = (S.learned[k] || []).filter((x) => x.n.toLowerCase().includes(q)); return items.length ? `<h4 style="margin-top:10px">${l} (${items.length})</h4><div class="chips">${items.map((x) => `<button class="chip sm" data-k="${k}" data-n="${esc(x.n)}">${esc(x.n)} <span class="x">✕</span></button>`).join('')}</div>` : ''; }).join('') || '<p class="muted">Nothing learned yet.</p>';
   };
-  const drawT = () => { $('#tl', el).innerHTML = S.templates.length ? S.templates.map((t, i) => `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>${esc(t.n)}</b><div class="tiny muted">${esc([...(t.meds || []).map((m) => m.n)].join(', '))}</div></span><button class="icon-btn" data-t="${i}">🗑</button></div>`).join('') : '<p class="muted">Save a template from the Preview screen or from a past prescription.</p>'; };
+  const drawT = () => { $('#tl', el).innerHTML = S.templates.length ? S.templates.map((t, i) => `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>${esc(t.n)}</b><div class="tiny muted">${esc([...(t.meds || []).map((m) => m.n)].join(', '))}</div></span><button class="icon-btn" data-rn="${i}" title="Rename">✎</button><button class="icon-btn" data-t="${i}" title="Delete">🗑</button></div>`).join('') : '<p class="muted">Save a template from the Preview screen or from a past prescription.</p>'; };
   $('#lq', el).oninput = drawL;
   $('#ll', el).onclick = async (e) => { const b = e.target.closest('[data-k]'); if (b && (await confirmBox(`Forget “${b.dataset.n}”?`, 'Forget'))) { await forgetLearned(b.dataset.k, b.dataset.n); drawL(); } };
-  $('#tl', el).onclick = async (e) => { const b = e.target.closest('[data-t]'); if (b && (await confirmBox('Delete this template?', 'Delete', true))) { S.templates.splice(+b.dataset.t, 1); await saveTemplates(); drawT(); } };
+  $('#tl', el).onclick = async (e) => {
+    const rn = e.target.closest('[data-rn]');
+    if (rn) { const t = S.templates[+rn.dataset.rn]; const n = await promptBox('Rename template', t.n); if (n) { t.n = n; await saveTemplates(); drawT(); } return; }
+    const b = e.target.closest('[data-t]'); if (b && (await confirmBox('Delete this template?', 'Delete', true))) { S.templates.splice(+b.dataset.t, 1); await saveTemplates(); drawT(); } };
   drawL(); drawT();
 }
 function appSec(el) {

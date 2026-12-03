@@ -46,11 +46,16 @@ The web app rebuilds the old iPad EMR as a web page. Most screens follow the ori
 | Settings | The old app's 11 sections | Built like the prescription pad's settings (TheAltPsychiatrist): live letterhead preview, logo and signature upload with the white background removed, **draw signature**, what to print (each item on or off), paper size and margins, test print, backup / restore / share backup, weekly backup reminder, a mock data file for testing (load / download / remove), remove all data (type DELETE), learned terms. Kept from the old app: medication defaults, vaccines schedule, billing items, receipt numbering, office ID prefix, passcode. |
 | Passcode | Stored in the app | The clinic passcode is on by default on every device. Stored as a salted PBKDF2 hash. Locks again after a set number of idle minutes, over the open screen, so nothing in progress is lost. |
 | Name | The old app's name | **ClinicMate by MedCortico**. |
+| Bills | Billing was switched off | Bills can't be deleted: a wrong one is **cancelled** with a reason and stays on record. **Record payment** adds a later part-payment to a bill with a balance due. Collections are counted on the day the money was paid. |
+| Vaccinations | One row per vaccine | **One row per dose**, so yearly flu, or Tdap / Anti-D in each pregnancy, each keep their own record. |
+| Deleting | Records removed | Deleted prescriptions, lab results, photos and doses are marked deleted and hidden, not erased, so backups and a future server sync can pass the deletion on (see [FHIR.md](FHIR.md)). |
+| Attachments | Photos | Photos **and PDFs** (for example a lab report sent as a PDF). |
+| Pregnancy dated by USG | (not captured) | If the LMP isn't known, "Mark currently pregnant" accepts just the **EDD by USG**; the chart, the ANC table and the pregnancy list date the pregnancy from it. The obstetric editor refuses an LMP in the future and asks again about an LMP over 44 weeks ago. |
 | Offline | Native app | Installable web app (Add to Home Screen); works without internet after the first visit (service worker). |
 
 ## Calculations that may differ slightly
 
-- **EDD** uses Naegele's rule (LMP + 9 months + 7 days), as the old app did. The old app's saved EDDs are often **one day later**; that looks like a timezone bug in the old app (it stored dates at 18:30 UTC). The web app always works EDD out from the LMP, so it can be a day earlier than what the old app showed.
+- **EDD** uses Naegele's rule (LMP + 9 months + 7 days), as the old app did. When the month 9 months on is shorter (an LMP of 29–31 May, 31 July…), the day is held to that month's last day first, so 31 May gives 7 March, not 10 March. The old app's saved EDDs are often **one day later**; that looks like a timezone bug in the old app (it stored dates at 18:30 UTC). The web app always works EDD out from the LMP, so it can be a day earlier than what the old app showed.
 - **"Deliveries due this/next month"** counts only patients currently marked pregnant. The old app also counted patients whose pregnancy had already been marked delivered. On 3 Dec 2026 the old app showed 5 and 14; the web app shows 5 and 13. The difference is one patient already recorded as "Para" with an EDD of 22 Jan 2027.
 - **Gestational age** is worked out live from the LMP. The old app stored the GA as of the day it was entered, so old prescriptions keep their stored GA and the patient chart shows today's.
 

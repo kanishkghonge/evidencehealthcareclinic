@@ -17,16 +17,29 @@ export function topbar(title, { back = '#/', right = '' } = {}) {
 }
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
 
-let shownHash = '';
+// Each history entry carries its position, so a navigation that is cancelled (Back, then "Stay" on an
+// unsaved consult) can step back to the entry on screen instead of rewriting another entry. Rewriting it
+// used to leave a copy of the consult's address in the list, and a later Back opened another patient.
+let shownHash = '', shownPos = -1, restoring = false;
 async function route() {
   if (locked) return;
+  if (restoring) { if (location.hash === shownHash) { restoring = false; return; } restoring = false; }
   const [, name = '', ...rest] = (location.hash || '#/').slice(1).split('/');
   if (leaveGuard && !(await leaveGuard(name))) {
-    // stayed: put the address back, so it matches the screen and the same link works next time
-    if (location.hash !== shownHash) history.replaceState(null, '', shownHash || '#/');
+    // stayed: return to the entry that is on screen
+    const pos = history.state?.pos;
+    if (location.hash !== shownHash) {
+      restoring = true;
+      if (typeof pos === 'number' && pos !== shownPos) history.go(shownPos - pos);
+      else if (pos == null) history.back(); // a new entry was pushed by a link: step back off it
+      else { restoring = false; history.replaceState({ pos: shownPos }, '', shownHash || '#/'); }
+    }
     return;
   }
   leaveGuard = null;
+  const pos = typeof history.state?.pos === 'number' ? history.state.pos : shownPos + 1;
+  if (history.state?.pos !== pos) history.replaceState({ pos }, '');
+  shownPos = pos;
   shownHash = location.hash;
   document.title = BRAND.title;
   window.scrollTo(0, 0);
@@ -92,7 +105,7 @@ export async function lockNow() {
         document.removeEventListener('keydown', onKey, true);
         box.remove();
         document.body.classList.remove('is-locked');
-        if (!rendered) route();
+        if (!rendered || location.hash !== shownHash) route(); // the address may have changed while locked
         armIdle();
       } else { $('.dots', box).classList.add('shake'); setTimeout(() => { entered = ''; checking = false; dots.forEach((d) => d.classList.remove('on')); $('.dots', box)?.classList.remove('shake'); }, 400); }
     }
@@ -105,7 +118,10 @@ export async function lockNow() {
 function armIdle() {
   clearTimeout(idleT);
   if (!S.settings.lockOn || locked) return;
-  idleT = setTimeout(lockNow, (S.settings.lockMins || 10) * 60000);
+  idleT = setTimeout(lockNow, lockMinutes() * 60000);
+}
+// 1 to 240 minutes whatever is stored: 0 or a negative number would lock again the moment it is unlocked
+export function lockMinutes() { const m = Math.round(+S.settings.lockMins); return Number.isFinite(m) && m >= 1 ? Math.min(240, m) : 10;
 }
 ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!locked) armIdle(); }, { passive: true }));
 
