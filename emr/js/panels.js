@@ -140,7 +140,10 @@ export function obstetricEditor(p, onSaved) {
       $('[data-save]', el).onclick = async () => {
         sync();
         const pr = rows.find((r) => r.Type === 'Pregnant');
-        if (pr) {
+        // check the dates only when they were entered or changed now, not on every edit of an old chart
+        const was = (p.obstetric?.pregnancies || []).find((r) => r.Type === 'Pregnant') || {};
+        const touched = pr && (!was.Type || pr['Pregnancy Start Date'] !== was['Pregnancy Start Date'] || pr['EDD by USG'] !== was['EDD by USG']);
+        if (pr && touched) {
           if (!pr['Pregnancy Start Date'] && !pr['EDD by USG']) return toast('Enter the LMP, or the EDD by USG if the LMP is not known');
           const bad = checkPregDates(pr['Pregnancy Start Date'], pr['EDD by USG']);
           if (bad && (bad.includes('future') || !(await confirmBox(`${bad} Save anyway?`, 'Save anyway')))) return bad.includes('future') ? toast(bad) : undefined;

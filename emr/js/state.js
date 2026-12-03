@@ -151,6 +151,9 @@ export function pregProblem(p) {
   if (!pr || pregInfo(p)) return '';
   const lmp = p.obstetric?.current?.LMP || pr['Pregnancy Start Date'] || pr.LMP;
   if (!lmp && !pr['EDD by USG']) return 'Marked pregnant, but there is no LMP or EDD by USG.';
+  // only a recent EDD is flagged (a mistyped year, an outcome not yet recorded); pregnancies left open years
+  // ago in the old app are history, and warning on hundreds of old charts would only be noise
+  if (daysBetween(pr['EDD by USG'] || eddFromLmp(lmp), ymd()) > 365) return '';
   return `Marked pregnant, but the EDD (${fmtDL(pr['EDD by USG'] || eddFromLmp(lmp))}) is more than a month past. Record the outcome, or check the year of the LMP.`;
 }
 // Checks for the obstetric editor: returns a problem with an LMP / USG EDD, or ''.
