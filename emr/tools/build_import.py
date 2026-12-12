@@ -51,7 +51,9 @@ def clean(s):
     if s is None:
         return ""
     s = str(s).strip()
-    return "" if s in ("()", "None") else s
+    # "None" is kept: in this data it is a real answer ("Congenital anomaly: None", pain "None"),
+    # never a stand-in for a missing value (missing values arrive as null)
+    return "" if s == "()" else s
 
 
 def num(x):
