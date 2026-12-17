@@ -6,13 +6,13 @@ import { $, $$, esc, toast, modal, confirmBox, promptBox, fileToDataURL, cleanSi
 import { topbar, setPin, go } from './main.js';
 import { rxHtml, paperStyle, PAPER } from './rx.js';
 
-const SECTIONS = [['profile', 'Doctor & clinic'], ['print', 'Letterhead & paper'], ['rx', 'Prescription content'], ['meds', 'Medication'], ['billing', 'Billing'], ['vaccines', 'Vaccines'], ['patients', 'Patients & messages'], ['security', 'Passcode'], ['data', 'Backup & data'], ['learned', 'Learned terms & templates'], ['app', 'App']];
+const SECTIONS = [['profile', 'Doctor & clinic'], ['print', 'Letterhead & paper'], ['rx', 'Prescription content'], ['meds', 'Medication'], ['billing', 'Billing'], ['vaccines', 'Vaccines'], ['patients', 'Patients & messages'], ['security', 'Passcode'], ['reception', 'Reception sync'], ['data', 'Backup & data'], ['learned', 'Learned terms & templates'], ['app', 'App']];
 
 export async function renderSettings(app, sec) {
   if (!SECTIONS.some(([k]) => k === sec)) sec = 'profile';
   app.innerHTML = `${topbar('Settings')}<div class="settings"><nav class="snav">${SECTIONS.map(([k, l]) => `<button data-go="#/settings/${k}" class="${k === sec ? 'on' : ''}">${l}</button>`).join('')}</nav><div class="sbody" id="sbody"></div></div>`;
   const body = $('#sbody');
-  await ({ profile, print, rx, meds, billing, vaccines, patients, security, data, learned, appSec })[sec === 'app' ? 'appSec' : sec](body);
+  await ({ profile, print, rx, meds, billing, vaccines, patients, security, reception, data, learned, appSec })[sec === 'app' ? 'appSec' : sec](body);
 }
 
 // bind every [data-s] input to a settings key; saves as you type
@@ -164,6 +164,18 @@ async function security(el) {
   $('[data-s="lockMins"]', el).onchange = (e) => { e.target.value = S.settings.lockMins; }; // show the value actually kept
   $('#pin-set', el).onclick = async () => { const a = $('#pin1', el).value, b = $('#pin2', el).value; if (!/^\d{4}$/.test(a)) return toast('Use exactly 4 digits'); if (a !== b) return toast('The two passcodes do not match'); await setPin(a); toast('Passcode set'); security(el); };
   if (has) $('#pin-off', el).onclick = async () => { if (await confirmBox('Turn off the passcode?', 'Turn off', true)) { await setPin(''); security(el); } };
+}
+async function reception(el) {
+  const Cloud = await import('./cloud.js');
+  if (!Cloud.configured()) { el.innerHTML = '<div class="card" style="max-width:560px"><h2>Reception sync</h2><p class="muted">Not set up yet: the Firebase project details go in <code>js/cloud-config.js</code>. See RECEPTION.md.</p></div>'; return; }
+  let u = null, err = '';
+  try { u = await Cloud.currentUser(); } catch (e) { err = 'Could not reach the sync service. Check the internet connection.'; }
+  el.innerHTML = `<div class="card" style="max-width:560px"><h2>Reception sync</h2><p class="muted small">Patients the reception desk enters at <a href="reception/" target="_blank">/emr/reception/</a> appear in Today's queue here, with their vitals. Only reception entries go through the cloud; your records stay on this device.</p>
+    ${err ? `<div class="banner">${esc(err)}</div>` : u ? `<p>Status: <span class="badge green">On</span> · signed in as ${esc(u.email)}</p><button class="btn" id="rc-out">Sign out</button>`
+      : `<p>Status: <span class="badge gray">Off</span>. Sign in with the clinic's sync account.</p><div class="row wrap"><input id="rc-em" type="email" placeholder="Email" style="width:220px" autocomplete="username"><input id="rc-pw" type="password" placeholder="Password" style="width:180px" autocomplete="current-password"><button class="btn primary" id="rc-in">Sign in</button></div>`}</div>`;
+  const I = await import('./intake.js');
+  if ($('#rc-in', el)) $('#rc-in', el).onclick = async () => { try { await Cloud.signIn($('#rc-em', el).value, $('#rc-pw', el).value); await I.startIntakeSync(); toast('Reception sync is on'); } catch { toast('Wrong email or password'); } reception(el); };
+  if ($('#rc-out', el)) $('#rc-out', el).onclick = async () => { I.stopIntakeSync(); await Cloud.signOut(); reception(el); };
 }
 async function data(el) {
   const c = await counts();

@@ -30,6 +30,9 @@ export async function renderClinic(app, pid) {
   if (!pid) setTimeout(() => q.focus(), 30);
 }
 
+// a reception entry arrived: refresh the list if it is on screen
+window.addEventListener('emr:intake', () => { if ($('#p-list')) drawList(); });
+
 async function queueToday() { return (await DB.kvGet('queue:' + ymd(), [])) || []; }
 export async function checkIn(pid) {
   const k = 'queue:' + ymd();

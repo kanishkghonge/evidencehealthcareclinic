@@ -3,7 +3,7 @@
 ClinicMate by MedCortico is a web rebuild of the old iPad EMR app for the clinic. What differs from the old app, and why, is in [DEVIATIONS.md](DEVIATIONS.md).
 
 - **Private page.** Nothing on the main site links to it, and it is `noindex, nofollow`. It is not listed in `robots.txt`, because that file is public and would show the path. Anyone with the URL can still open the app, but it opens empty: there is no patient data on the server.
-- **Where the data lives.** All patients and visits are stored in the browser's IndexedDB on the device where they were entered or imported. Nothing is sent to any server. The service worker caches only app files and medicine lists.
+- **Where the data lives.** All patients and visits are stored in the browser's IndexedDB on the device where they were entered or imported. The only exception is reception sync: entries made at `/emr/reception/` go through Firestore (Mumbai region) to the doctor's device. See [RECEPTION.md](RECEPTION.md). The service worker caches only app files and medicine lists.
 - **No build step.** Plain HTML, CSS and ES modules. It is served as part of the GitHub Pages site.
 
 ## Loading your patients

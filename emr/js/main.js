@@ -237,6 +237,7 @@ async function start() {
   await ensurePin();
   if (S.settings.lockOn) await lockNow(); else route();
   armIdle();
+  import('./intake.js').then((m) => m.startIntakeSync()).catch(() => {});
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();
